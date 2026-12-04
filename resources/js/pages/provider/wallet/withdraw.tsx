@@ -55,7 +55,7 @@ interface Props {
 }
 
 const breadcrumbs: BreadcrumbItem[] = [
-    { title: 'Dashboard', href: '/business/dashboard' },
+    { title: 'Dashboard', href: '/business' },
     { title: 'Earnings', href: '/wallet/withdraw' },
 ];
 
