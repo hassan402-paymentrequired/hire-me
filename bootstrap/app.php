@@ -20,7 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
-        $middleware->validateCsrfTokens(except: ['payengine/webhook/*']);
+        $middleware->validateCsrfTokens(except: ['payengine/webhook/*', 'paystack/webhook']);
 
         $middleware->web(append: [
             HandleAppearance::class,
@@ -31,6 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'provider' => \App\Http\Middleware\BusinessProviderMiddleware::class,
             'provider.setup' => \App\Http\Middleware\EnsureSetup::class,
+            'provider.owner' => \App\Http\Middleware\EnsureBusinessOwner::class,
             'admin' => \App\Http\Middleware\EnsureAdmin::class,
         ]);
     })

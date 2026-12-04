@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\Service;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 class AppointmentFactory extends Factory
@@ -13,6 +14,7 @@ class AppointmentFactory extends Factory
         $end = (clone $start)->modify("+{$duration} minutes");
 
         return [
+            'service_id' => fn (array $attributes) => Service::factory()->create(['provider_id' => $attributes['provider_id']])->id,
             'start_time' => $start,
             'end_time' => $end,
             'status' => $this->faker->randomElement(['pending', 'confirmed', 'completed', 'cancelled']),

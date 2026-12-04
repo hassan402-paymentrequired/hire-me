@@ -37,11 +37,22 @@ class Wallet extends Model
     }
 
     /**
-     * Get available balance (total balance minus escrow)
+     * Load a user's wallet for a balance change, so two changes at once can't overwrite each other.
+     * Call inside a transaction.
+     */
+    public static function lockFor(string $userId): self
+    {
+        $wallet = self::firstOrCreate(['user_id' => $userId]);
+
+        return self::lockForUpdate()->findOrFail($wallet->id);
+    }
+
+    /**
+     * Money the user can spend or withdraw. Held money has already left the balance.
      */
     public function getAvailableBalanceAttribute(): float
     {
-        return max(0, $this->balance - $this->escrow_balance);
+        return max(0, (float) $this->balance);
     }
 
     /**
@@ -50,100 +61,6 @@ class Wallet extends Model
     public function hasSufficientBalance(float $amount): bool
     {
         return $this->balance >= $amount;
-    }
-
-    /**
-     * Hold amount in escrow
-     */
-    public function holdEscrow(float $amount, Appointment $appointment, ?string $description = null): WalletTransaction
-    {
-        if (! $this->hasSufficientBalance($amount)) {
-            throw new \Exception('Insufficient balance');
-        }
-
-        $this->escrow_balance += $amount;
-        $this->save();
-
-        return WalletTransaction::create([
-            'wallet_id' => $this->id,
-            'user_id' => $this->user_id,
-            'appointment_id' => $appointment->id,
-            'type' => 'escrow_hold',
-            'amount' => $amount,
-            'balance_before' => $this->balance,
-            'balance_after' => $this->balance,
-            'status' => 'completed',
-            'description' => $description ?? "Escrow hold for appointment #{$appointment->id}",
-        ]);
-    }
-
-    /**
-     * Release escrow to provider
-     */
-    public function releaseEscrow(float $amount, Appointment $appointment, ?string $description = null): WalletTransaction
-    {
-        if ($this->escrow_balance < $amount) {
-            throw new \Exception('Insufficient escrow balance');
-        }
-
-        ['fee_percent' => $feePercent, 'fee_amount' => $platformFeeAmount, 'provider_payout_amount' => $providerPayoutAmount] =
-            $this->resolveAppointmentPayoutBreakdown($amount, $appointment);
-
-        $balanceBefore = $this->balance;
-        $this->escrow_balance -= $amount;
-        $this->balance -= $amount;
-        $this->save();
-
-        // Create transaction for client (deduction)
-        WalletTransaction::create([
-            'wallet_id' => $this->id,
-            'user_id' => $this->user_id,
-            'appointment_id' => $appointment->id,
-            'type' => 'escrow_release',
-            'amount' => -$amount,
-            'balance_before' => $balanceBefore,
-            'balance_after' => $this->balance,
-            'status' => 'completed',
-            'description' => $description ?? "Payment released to provider for appointment #{$appointment->id}",
-            'metadata' => [
-                'gross_amount' => $amount,
-                'platform_fee_percent' => $feePercent,
-                'platform_fee_amount' => $platformFeeAmount,
-                'provider_payout_amount' => $providerPayoutAmount,
-            ],
-        ]);
-
-        // Credit provider's wallet
-        $providerWallet = Wallet::firstOrCreate(['user_id' => $appointment->provider_id]);
-        $providerBalanceBefore = $providerWallet->balance;
-        $providerWallet->balance += $providerPayoutAmount;
-        $providerWallet->save();
-
-        $appointment->forceFill([
-            'platform_fee_percent' => $feePercent,
-            'platform_fee_amount' => $platformFeeAmount,
-            'provider_payout_amount' => $providerPayoutAmount,
-        ])->save();
-
-        WalletTransaction::create([
-            'wallet_id' => $providerWallet->id,
-            'user_id' => $appointment->provider_id,
-            'appointment_id' => $appointment->id,
-            'type' => 'escrow_release',
-            'amount' => $providerPayoutAmount,
-            'balance_before' => $providerBalanceBefore,
-            'balance_after' => $providerWallet->balance,
-            'status' => 'completed',
-            'description' => $description ?? "Payment received for appointment #{$appointment->id}",
-            'metadata' => [
-                'gross_amount' => $amount,
-                'platform_fee_percent' => $feePercent,
-                'platform_fee_amount' => $platformFeeAmount,
-                'provider_payout_amount' => $providerPayoutAmount,
-            ],
-        ]);
-
-        return $this->transactions()->latest()->first();
     }
 
     /**
@@ -174,6 +91,32 @@ class Wallet extends Model
     }
 
     /**
+     * Record held money going back to the client's card, without touching their balance
+     */
+    public function refundEscrowToCard(float $amount, Appointment $appointment, string $description): WalletTransaction
+    {
+        if ($this->escrow_balance < $amount) {
+            throw new \Exception('Insufficient escrow balance');
+        }
+
+        $this->escrow_balance -= $amount;
+        $this->save();
+
+        return WalletTransaction::create([
+            'wallet_id' => $this->id,
+            'user_id' => $this->user_id,
+            'appointment_id' => $appointment->id,
+            'type' => 'escrow_refund',
+            'amount' => $amount,
+            'balance_before' => $this->balance,
+            'balance_after' => $this->balance,
+            'status' => 'completed',
+            'description' => $description,
+            'metadata' => ['refunded_to' => 'card'],
+        ]);
+    }
+
+    /**
      * Forfeit escrow (late cancellation/no-show penalty)
      */
     public function forfeitEscrow(float $amount, Appointment $appointment, ?string $description = null): WalletTransaction
@@ -182,9 +125,8 @@ class Wallet extends Model
             throw new \Exception('Insufficient escrow balance');
         }
 
-        $balanceBefore = $this->balance;
+        // The money left the balance when it was held, so only the held amount changes here.
         $this->escrow_balance -= $amount;
-        $this->balance -= $amount;
         $this->save();
 
         // Create transaction for client (deduction)
@@ -194,14 +136,14 @@ class Wallet extends Model
             'appointment_id' => $appointment->id,
             'type' => 'escrow_forfeit',
             'amount' => -$amount,
-            'balance_before' => $balanceBefore,
+            'balance_before' => $this->balance,
             'balance_after' => $this->balance,
             'status' => 'completed',
             'description' => $description ?? "Cancellation penalty for appointment #{$appointment->id}",
         ]);
 
         // Credit provider's wallet (penalty payment)
-        $providerWallet = Wallet::firstOrCreate(['user_id' => $appointment->provider_id]);
+        $providerWallet = Wallet::lockFor($appointment->provider_id);
         $providerBalanceBefore = $providerWallet->balance;
         $providerWallet->balance += $amount;
         $providerWallet->save();
@@ -313,7 +255,7 @@ class Wallet extends Model
         ]);
 
         // Credit provider's wallet
-        $providerWallet = Wallet::firstOrCreate(['user_id' => $appointment->provider_id]);
+        $providerWallet = Wallet::lockFor($appointment->provider_id);
         $providerBalanceBefore = $providerWallet->balance;
         $providerWallet->balance += $providerPayoutAmount;
         $providerWallet->save();

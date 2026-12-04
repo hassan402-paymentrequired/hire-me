@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Wallet;
+use App\Http\Controllers\Client\AppointmentController;
+use App\Models\BookingPayment;
+use App\Models\BookingRefund;
 use App\Models\WalletTransaction;
 use App\Services\BookingCheckoutService;
 use App\Services\PaystackService;
+use App\Services\WithdrawalService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -63,6 +66,12 @@ class PaystackWebhookController extends Controller
                 case 'transfer.reversed':
                     $this->handleTransferFailed($data);
                     break;
+                case 'refund.processed':
+                    $this->updateRefund($data, BookingRefund::STATUS_PROCESSED);
+                    break;
+                case 'refund.failed':
+                    $this->updateRefund($data, BookingRefund::STATUS_NEEDS_REVIEW);
+                    break;
                 default:
                     Log::info('Unhandled Paystack webhook event', ['event' => $event]);
             }
@@ -88,7 +97,7 @@ class PaystackWebhookController extends Controller
         $metadata = $data['metadata'] ?? [];
 
         if (($metadata['type'] ?? null) === BookingCheckoutService::METADATA_TYPE && isset($metadata['user_id'])) {
-            app(BookingCheckoutService::class)->creditWallet($metadata['user_id'], $reference, $data['amount'] / 100);
+            $this->settleBookingPayment($metadata['user_id'], $reference, $data['amount'] / 100);
 
             return;
         }
@@ -150,6 +159,53 @@ class PaystackWebhookController extends Controller
     }
 
     /**
+     * Places the booking even if the client closed the page before Paystack sent them back.
+     */
+    private function settleBookingPayment(string $userId, string $reference, float $amount): void
+    {
+        $checkouts = app(BookingCheckoutService::class);
+        $payment = BookingPayment::where('reference', $reference)->first();
+
+        if (! $payment) {
+            $checkouts->creditWallet($userId, $reference, $amount);
+
+            return;
+        }
+
+        $checkouts->settleOnce($payment, function () use ($checkouts, $payment, $amount): void {
+            $payment->refresh();
+            $checkouts->markPaid($payment, $amount);
+
+            auth()->onceUsingId($payment->user_id);
+            app(AppointmentController::class)->settlePayment($payment);
+        });
+    }
+
+    private function updateRefund(array $data, string $status): void
+    {
+        $refund = BookingRefund::whereRelation('payment', 'reference', $data['transaction_reference'] ?? null)
+            ->where('amount', $data['amount'] / 100)
+            ->whereIn('status', [BookingRefund::STATUS_PROCESSING, BookingRefund::STATUS_NEEDS_REVIEW])
+            ->oldest()
+            ->first();
+
+        if (! $refund) {
+            Log::warning('Refund not found for Paystack webhook', ['reference' => $data['transaction_reference'] ?? null]);
+
+            return;
+        }
+
+        $refund->update([
+            'status' => $status,
+            'processed_at' => $status === BookingRefund::STATUS_PROCESSED ? now() : null,
+        ]);
+
+        if ($status === BookingRefund::STATUS_NEEDS_REVIEW) {
+            Log::error('Paystack could not complete a booking refund', ['refund_id' => $refund->id]);
+        }
+    }
+
+    /**
      * Handle successful transfer (withdrawal)
      */
     protected function handleTransferSuccess(array $data)
@@ -185,33 +241,10 @@ class PaystackWebhookController extends Controller
 
         $transaction = WalletTransaction::where('reference', $reference)
             ->where('type', 'withdrawal')
-            ->where('status', 'pending')
             ->first();
 
-        if (! $transaction) {
-            return;
-        }
-
-        DB::beginTransaction();
-        try {
-            // Refund the amount back to wallet
-            $wallet = $transaction->wallet;
-            $wallet->balance += abs($transaction->amount);
-            $wallet->save();
-
-            $transaction->update([
-                'status' => 'failed',
-                'balance_after' => $wallet->balance,
-                'metadata' => array_merge($transaction->metadata ?? [], [
-                    'failure_reason' => $data['gateway_response'] ?? 'Transfer failed',
-                    'failed_at' => now()->toIso8601String(),
-                ]),
-            ]);
-
-            DB::commit();
-        } catch (\Exception $e) {
-            DB::rollBack();
-            throw $e;
+        if ($transaction) {
+            app(WithdrawalService::class)->fail($transaction, $data['gateway_response'] ?? 'Transfer failed');
         }
     }
 

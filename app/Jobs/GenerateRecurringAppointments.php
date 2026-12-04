@@ -3,8 +3,8 @@
 namespace App\Jobs;
 
 use App\Models\Appointment;
-use App\Models\Wallet;
-use App\Notifications\RecurringAppointmentInsufficientBalanceNotification;
+use App\Notifications\BookingPaymentDueNotification;
+use App\Notifications\NewAppoinmentBookedNotification;
 use App\Notifications\RecurringAppointmentRescheduledNotification;
 use App\Notifications\RecurringAppointmentSlotTakenNotification;
 use App\Services\SlotAvailabilityService;
@@ -59,14 +59,23 @@ class GenerateRecurringAppointments implements ShouldQueue
      */
     protected function createNextAppointment(Appointment $parent): void
     {
-        // Get the last non-cancelled appointment in the series (or use parent if no children yet)
+        // Skipped visits count too, so one missed payment doesn't end the series
         $lastAppointment = $parent->recurrenceChildren()
-            ->where('status', '!=', 'cancelled')
-            ->orderBy('start_time', 'desc')
+            ->reorder('start_time', 'desc')
             ->first() ?? $parent;
+
+        // One visit at a time: the client pays for each, so wait until the last one has started
+        if ($lastAppointment->start_time->isFuture()) {
+            return;
+        }
 
         // Calculate next appointment date
         $nextDate = $parent->getNextRecurrenceDate($lastAppointment->start_time);
+        $earliestStart = now()->addHours(AutoCancelUnconfirmedAppointmentJob::UNPAID_HOURS_BEFORE_START * 2);
+
+        while ($nextDate && $nextDate->lt($earliestStart)) {
+            $nextDate = $parent->getNextRecurrenceDate($nextDate);
+        }
 
         if (! $nextDate) {
             return;
@@ -139,35 +148,20 @@ class GenerateRecurringAppointments implements ShouldQueue
             $usedAlternativeSlot = true;
         }
 
-        // Get the client wallet
-        $clientWallet = Wallet::firstOrCreate(['user_id' => $parent->client_id]);
-
         // Calculate price with discount
         $originalPrice = $parent->original_price ?? $parent->price;
         $discountPercent = $parent->discount_percent ?? 0;
         $homeServiceFee = (float) ($parent->home_service_fee ?? 0);
-        $discountedPrice = $originalPrice * (1 - ($discountPercent / 100)) + $homeServiceFee;
-
-        // Check if client has sufficient balance
-        if (! $clientWallet->hasSufficientBalance($discountedPrice)) {
-            Log::warning('Insufficient balance for recurring appointment', [
-                'parent_appointment_id' => $parent->id,
-                'client_id' => $parent->client_id,
-                'required_amount' => $discountedPrice,
-                'available_balance' => $clientWallet->balance,
-            ]);
-            $parent->client->notify(new RecurringAppointmentInsufficientBalanceNotification(
-                $parent,
-                $discountedPrice,
-                (float) $clientWallet->available_balance
-            ));
-
-            return;
-        }
+        $discountedPrice = round($originalPrice * (1 - ($discountPercent / 100)) + $homeServiceFee, 2);
 
         $provider = $parent->provider;
         $settings = $provider?->businessProfile?->settings ?? [];
-        $autoConfirm = $settings['autoConfirm'] ?? $settings['auto_confirm'] ?? false;
+        $paymentMethod = config('features.online_payments') ? $parent->payment_method : 'offline';
+        $needsPayment = $paymentMethod !== 'offline' && $discountedPrice > 0;
+        // An unpaid visit only reserves the slot. It is confirmed once the client pays.
+        $autoConfirm = ! $needsPayment
+            && $paymentMethod !== 'offline'
+            && ($settings['autoConfirm'] ?? $settings['auto_confirm'] ?? false);
 
         DB::beginTransaction();
         try {
@@ -181,6 +175,8 @@ class GenerateRecurringAppointments implements ShouldQueue
                 'buffer_time_minutes' => $maxBuffer,
                 'status' => $autoConfirm ? 'confirmed' : 'pending',
                 'price' => $discountedPrice,
+                'payment_method' => $paymentMethod,
+                'escrow_status' => $needsPayment ? 'pending' : null,
                 'home_service_fee' => $homeServiceFee,
                 'original_price' => $originalPrice,
                 'discount_percent' => $discountPercent,
@@ -203,17 +199,14 @@ class GenerateRecurringAppointments implements ShouldQueue
                 ])->all()
             );
 
-            // Create escrow hold
-            $escrowTransaction = $clientWallet->holdEscrow($discountedPrice, $appointment, 'Escrow hold for recurring appointment');
-            $appointment->update([
-                'escrow_amount' => $discountedPrice,
-                'escrow_status' => 'held',
-                'escrow_transaction_id' => $escrowTransaction->id,
-            ]);
-
             DB::commit();
 
-            SyncAppointmentToGoogleCalendarJob::dispatch($appointment->id);
+            if ($needsPayment) {
+                $appointment->client->notify(new BookingPaymentDueNotification($appointment));
+            } else {
+                SyncAppointmentToGoogleCalendarJob::dispatch($appointment->id);
+                $appointment->provider->notify(new NewAppoinmentBookedNotification($appointment));
+            }
 
             if ($usedAlternativeSlot) {
                 $appointment->client->notify(new RecurringAppointmentRescheduledNotification(

@@ -4,7 +4,6 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import GuestLayout from '@/layouts/guest-layout';
 import appointments from '@/routes/appointments';
 import client from '@/routes/client';
-import wallet from '@/routes/wallet';
 import { ServicePicker } from '@/pages/marketplace/booking/components/service-picker';
 import type { Service, ServiceTeamMembers, TeamMember } from '@/pages/marketplace/booking/types';
 import { Head, Link, router } from '@inertiajs/react';
@@ -37,7 +36,6 @@ interface Props {
     services: Service[];
     teamMembers: TeamMember[];
     serviceTeamMembers: ServiceTeamMembers;
-    walletBalance: number;
     policy: { changeCutoffHours: number };
 }
 
@@ -47,7 +45,6 @@ export default function EditBooking({
     services,
     teamMembers,
     serviceTeamMembers: initialServiceTeamMembers,
-    walletBalance,
     policy,
 }: Props) {
     const start = new Date(appointment.start_time);
@@ -57,13 +54,14 @@ export default function EditBooking({
     const [notes, setNotes] = useState(appointment.notes ?? '');
     const [submitting, setSubmitting] = useState(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
-    const [walletDialogOpen, setWalletDialogOpen] = useState(false);
 
     const originalPrice = appointment.price;
-    const newTotalPrice = useMemo(
-        () => services.filter((service) => selectedServiceIds.includes(service.id)).reduce((sum, service) => sum + Number(service.price), 0),
-        [services, selectedServiceIds],
-    );
+    const newTotalPrice = useMemo(() => {
+        const sumOf = (ids: string[]) => services.filter((service) => ids.includes(service.id)).reduce((sum, service) => sum + Number(service.price), 0);
+
+        // Any home fee or discount agreed at booking stays in the price.
+        return Math.max(0, originalPrice + sumOf(selectedServiceIds) - sumOf(appointment.service_ids));
+    }, [services, selectedServiceIds, originalPrice, appointment.service_ids]);
     const priceDifference = newTotalPrice - originalPrice;
     const escrowHeld = appointment.escrow_status === 'held' && appointment.payment_method === 'online';
 
@@ -95,12 +93,6 @@ export default function EditBooking({
             return;
         }
 
-        if (escrowHeld && priceDifference > 0 && walletBalance < priceDifference) {
-            setWalletDialogOpen(true);
-
-            return;
-        }
-
         setConfirmOpen(true);
     };
 
@@ -120,9 +112,9 @@ export default function EditBooking({
 
     const confirmDescription =
         priceDifference > 0 && escrowHeld
-            ? `Your new total is ${formatNaira(newTotalPrice)} — ${formatNaira(priceDifference)} more than before. The extra amount will be held in escrow.`
+            ? `Your new total is ${formatNaira(newTotalPrice)} — ${formatNaira(priceDifference)} more than before. You’ll pay the difference on the next screen.`
             : priceDifference < 0 && escrowHeld
-              ? `Your new total is ${formatNaira(newTotalPrice)}. ${formatNaira(Math.abs(priceDifference))} goes back to your wallet.`
+              ? `Your new total is ${formatNaira(newTotalPrice)}. ${formatNaira(Math.abs(priceDifference))} goes back to the way you paid.`
               : `Your visit stays on ${format(start, 'EEE d MMM')} at ${format(start, 'h:mm a')}. We'll update your services and note.`;
 
     return (
@@ -212,8 +204,8 @@ export default function EditBooking({
                                     <Lock className="size-4 shrink-0 text-lime" />
                                     <span>
                                         {priceDifference > 0
-                                            ? `${formatNaira(priceDifference)} more will be held in escrow.`
-                                            : `${formatNaira(Math.abs(priceDifference))} will return to your wallet.`}
+                                            ? `${formatNaira(priceDifference)} more to pay on the next screen.`
+                                            : `${formatNaira(Math.abs(priceDifference))} will go back to the way you paid.`}
                                     </span>
                                 </div>
                             )}
@@ -244,25 +236,8 @@ export default function EditBooking({
                             Go back
                         </button>
                         <button type="button" disabled={submitting} onClick={submit} className="h-12 flex-1 rounded-full bg-forest font-bold text-white disabled:opacity-50">
-                            {submitting ? 'Saving…' : 'Yes, save'}
+                            {submitting ? 'Saving…' : escrowHeld && priceDifference > 0 ? `Pay ${formatNaira(priceDifference)}` : 'Yes, save'}
                         </button>
-                    </div>
-                </DialogContent>
-            </Dialog>
-
-            <Dialog open={walletDialogOpen} onOpenChange={setWalletDialogOpen}>
-                <DialogContent className="rounded-3xl p-7 font-heading sm:max-w-md">
-                    <DialogTitle className="text-[22px] font-bold">Top up your wallet</DialogTitle>
-                    <DialogDescription className="text-[15px] leading-relaxed text-moss">
-                        You need {formatNaira(priceDifference - walletBalance)} more to cover the higher total before we can save your changes.
-                    </DialogDescription>
-                    <div className="mt-2 flex gap-2.5">
-                        <button type="button" onClick={() => setWalletDialogOpen(false)} className="h-12 flex-1 rounded-full border border-[#DDE3DE] font-bold">
-                            Cancel
-                        </button>
-                        <Link href={wallet.index()} className="flex h-12 flex-1 items-center justify-center rounded-full bg-forest font-bold text-white">
-                            Open wallet
-                        </Link>
                     </div>
                 </DialogContent>
             </Dialog>

@@ -48,6 +48,7 @@ export interface SharedData {
     sidebarOpen: boolean;
     features?: {
         subscriptions?: boolean;
+        online_payments?: boolean;
         job_board?: boolean;
         provider_widget?: boolean;
     };

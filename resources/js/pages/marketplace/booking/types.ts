@@ -5,7 +5,7 @@ import type {
 
 export type RecurrencePattern = 'weekly' | 'bi_weekly' | 'monthly';
 
-export type PaymentOption = 'online' | 'card' | 'offline';
+export type PaymentOption = 'online' | 'offline';
 
 export interface Service {
     id: string;

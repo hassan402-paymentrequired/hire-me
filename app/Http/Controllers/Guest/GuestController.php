@@ -153,7 +153,7 @@ class GuestController extends Controller
                 'users.is_verified',
                 'users.created_at',
             ])
-            // ->where('users.is_verified', true)
+            ->where('users.is_verified', true)
             ->whereHas('businessProfile')
             ->whereHas('services', fn ($q) => $q->where('status', 'active'))
             // Join business profiles once

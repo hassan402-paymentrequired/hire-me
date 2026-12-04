@@ -56,7 +56,7 @@ interface Props {
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Dashboard', href: '/business/dashboard' },
-    { title: 'Withdrawals', href: '/provider/withdrawals' },
+    { title: 'Earnings', href: '/wallet/withdraw' },
 ];
 
 export default function Withdraw({
@@ -181,7 +181,7 @@ export default function Withdraw({
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="Wallet" />
+            <Head title="Earnings" />
 
             <CustomAlertDialog
                 open={withdrawConfirmOpen}
@@ -205,10 +205,10 @@ export default function Withdraw({
                         Business
                     </span>
                     <h1 className="font-[Sora] text-[28px] font-bold tracking-[-0.02em] text-foreground">
-                        Wallet
+                        Earnings
                     </h1>
                     <span className="text-sm text-muted-foreground">
-                        Your earnings, money held for upcoming bookings, and
+                        What you’ve earned, what’s still held for bookings, and
                         payouts to your bank.
                     </span>
                 </header>

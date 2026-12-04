@@ -6,11 +6,12 @@ use App\Enum\AppointmentStatusEnum;
 use App\Http\Controllers\Controller;
 use App\Jobs\DeleteGoogleCalendarEventJob;
 use App\Models\Appointment;
+use App\Models\BookingMessage;
 use App\Models\Report;
-use App\Models\Wallet;
 use App\Models\WorkHour;
 use App\Notifications\AppointmentConfirmedNotification;
 use App\Notifications\AwaitingClientConfirmation;
+use App\Services\BookingCheckoutService;
 use App\Support\ProviderSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -118,6 +119,10 @@ class ScheduleController extends Controller
             ->where('status', 'pending')
             ->findOrFail($id);
 
+        if ($appointment->isAwaitingPayment()) {
+            return back()->with('error-toast', 'The client hasn’t paid for this visit yet. You can confirm it once they do.');
+        }
+
         try {
             DB::beginTransaction();
 
@@ -164,12 +169,7 @@ class ScheduleController extends Controller
                 'cancelled_by' => 'provider',
             ]);
 
-            // Refund held payment fully when provider cancels
-            if ($appointment->escrow_status === 'held' && $appointment->escrow_amount > 0) {
-                $clientWallet = Wallet::firstOrCreate(['user_id' => $appointment->client_id]);
-                $clientWallet->refundEscrow($appointment->escrow_amount, $appointment, 'Full refund - provider cancelled appointment');
-                $appointment->update(['escrow_status' => 'refunded']);
-            }
+            app(BookingCheckoutService::class)->refundHeld($appointment, 'Full refund - provider cancelled booking');
 
             DB::commit();
 
@@ -190,6 +190,10 @@ class ScheduleController extends Controller
         $appointment = $this->providerAppointmentsQuery()
             ->whereIn('status', ['confirmed', 'pending', 'pending_completion'])
             ->findOrFail($id);
+
+        if ($appointment->isAwaitingPayment()) {
+            return back()->with('error-toast', 'The client hasn’t paid for this visit, so it can’t be completed.');
+        }
 
         try {
             DB::beginTransaction();
@@ -219,7 +223,7 @@ class ScheduleController extends Controller
                 return back()->with('success-toast', 'Appointment completed. Payment will be or has been released automatically.');
             }
 
-            return back()->with('success-toast', 'Your approval recorded. Waiting for client approval or automatic release after the grace period.');
+            return back()->with('success-toast', 'Marked as done. We’ve asked the client to confirm.');
         } catch (\Exception $e) {
             DB::rollBack();
 
@@ -240,9 +244,7 @@ class ScheduleController extends Controller
         $canComplete = ! in_array($appointment->status, ['cancelled', 'completed']) && $appointment->start_time->isPast();
         $canReportClient = $appointment->start_time->isPast();
 
-        $waitingForClientApproval = ($appointment->status === AppointmentStatusEnum::PENDING_COMPLETION->value) && is_null($appointment->client_approved);
-
-        // dd($appointment->toArray());
+        $waitingForClientApproval = ($appointment->status === AppointmentStatusEnum::PENDING_COMPLETION->value) && ! $appointment->client_approved;
 
         return Inertia::render('provider/schedule/appointment-details', [
             'appointment' => [
@@ -293,6 +295,9 @@ class ScheduleController extends Controller
             'canComplete' => $canComplete,
             'canReportClient' => $canReportClient,
             'waitingForClientApproval' => $waitingForClientApproval,
+            'hasOpenReport' => $appointment->hasOpenReport(),
+            'payoutHoldHours' => (int) config('fees.payout_hold_hours'),
+            'messages' => fn () => BookingMessage::threadFor($appointment, viewerIsClient: false),
         ]);
     }
 

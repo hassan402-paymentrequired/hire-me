@@ -24,7 +24,6 @@ class ProviderSettings
             'allowSameDay',
             'autoConfirm',
             'allowOffHoursRequests',
-            'auto_release_payment',
             'accept_online_payment',
             'accept_offline_booking',
             'offers_home_service',
@@ -47,6 +46,8 @@ class ProviderSettings
             ? round((float) $homeServiceFee, 2)
             : null;
 
+        unset($settings['auto_release_payment']);
+
         $settings['bufferTime'] = (string) ($settings['bufferTime'] ?? '0');
         $settings['advanceBooking'] = (string) ($settings['advanceBooking'] ?? '30');
         $settings['billing_model'] = in_array($settings['billing_model'] ?? 'commission', ['commission', 'subscription'], true)
@@ -63,6 +64,22 @@ class ProviderSettings
         }
 
         return ServiceDeliveryMode::sync($settings);
+    }
+
+    /**
+     * Settings as they apply to a booking right now. Never save these: when online payments are
+     * switched off for the whole site, the provider's own choice has to survive.
+     */
+    public static function forBooking(?array $settings): array
+    {
+        $settings = self::resolve($settings);
+
+        if (! config('features.online_payments')) {
+            $settings['accept_online_payment'] = false;
+            $settings['accept_offline_booking'] = true;
+        }
+
+        return $settings;
     }
 
     public static function ensurePersisted(BusinessProfile $profile): void

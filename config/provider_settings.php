@@ -11,7 +11,6 @@ return [
         'allowOffHoursRequests' => false,
         'max_bookings_per_week' => null,
         'max_bookings_per_month' => null,
-        'auto_release_payment' => false,
         'accept_online_payment' => true,
         'accept_offline_booking' => false,
         'offers_home_service' => false,

@@ -66,7 +66,7 @@ const billingOptions: SegmentOption<BillingModel>[] = [
         segmentLabel: '10% per booking',
         title: 'Pay as you earn',
         description:
-            'Proxideck takes a cut only when money lands in your wallet — nothing on empty slots.',
+            'Proxideck takes a cut only when money lands in your earnings — nothing on empty slots.',
         perks: [
             'No monthly fee',
             'Charged on completed payouts only',
@@ -127,7 +127,7 @@ const deliveryOptions: SegmentOption<DeliveryMode>[] = [
 ];
 
 export default function BusinessPolicyModal() {
-    const { auth } = usePage<SharedData>().props;
+    const { auth, features } = usePage<SharedData>().props;
     const user = auth.user;
 
     const show = user?.has_provider_setup && !user?.has_setup_business_policy;
@@ -208,45 +208,55 @@ export default function BusinessPolicyModal() {
                         className="flex min-h-0 flex-1 flex-col"
                     >
                         <div className="min-h-0 flex-1 divide-y divide-line overflow-y-auto dark:divide-white/10">
-                            <PolicySection title="How you pay Proxideck">
-                                <SegmentDetailPicker
-                                    ariaLabel="How you pay Proxideck"
-                                    options={billingOptions}
-                                    value={settings.billing_model}
-                                    onChange={setBillingModel}
-                                    columns={2}
-                                />
-                            </PolicySection>
+                            {features?.subscriptions && (
+                                <PolicySection title="How you pay Proxideck">
+                                    <SegmentDetailPicker
+                                        ariaLabel="How you pay Proxideck"
+                                        options={billingOptions}
+                                        value={settings.billing_model}
+                                        onChange={setBillingModel}
+                                        columns={2}
+                                    />
+                                </PolicySection>
+                            )}
 
-                            <PolicySection
-                                title="Payment"
-                                hint="Keep at least one of these on so clients can book you."
-                            >
-                                <ToggleRow
-                                    label="Accept online payments"
-                                    description="Clients pay through Proxideck when they book"
-                                    tooltip="Clients complete payment during checkout before the booking is sent, so confirmed appointments always come with payment attached."
-                                    enabled={settings.accept_online_payment}
-                                    locked={isOnlyPaymentOption(
-                                        'accept_online_payment',
-                                    )}
-                                    onChange={() =>
-                                        toggleSetting('accept_online_payment')
-                                    }
-                                />
-                                <ToggleRow
-                                    label="Allow unpaid requests"
-                                    description="Clients can book without paying upfront"
-                                    tooltip="Clients can send a booking request without paying first. These usually need your review, and you collect payment your own way."
-                                    enabled={settings.accept_offline_booking}
-                                    locked={isOnlyPaymentOption(
-                                        'accept_offline_booking',
-                                    )}
-                                    onChange={() =>
-                                        toggleSetting('accept_offline_booking')
-                                    }
-                                />
-                            </PolicySection>
+                            {features?.online_payments && (
+                                <PolicySection
+                                    title="Payment"
+                                    hint="Keep at least one of these on so clients can book you."
+                                >
+                                    <ToggleRow
+                                        label="Accept online payments"
+                                        description="Clients pay through Proxideck when they book"
+                                        tooltip="Clients complete payment during checkout before the booking is sent, so confirmed appointments always come with payment attached."
+                                        enabled={settings.accept_online_payment}
+                                        locked={isOnlyPaymentOption(
+                                            'accept_online_payment',
+                                        )}
+                                        onChange={() =>
+                                            toggleSetting(
+                                                'accept_online_payment',
+                                            )
+                                        }
+                                    />
+                                    <ToggleRow
+                                        label="Allow unpaid requests"
+                                        description="Clients can book without paying upfront"
+                                        tooltip="Clients can send a booking request without paying first. These usually need your review, and you collect payment your own way."
+                                        enabled={
+                                            settings.accept_offline_booking
+                                        }
+                                        locked={isOnlyPaymentOption(
+                                            'accept_offline_booking',
+                                        )}
+                                        onChange={() =>
+                                            toggleSetting(
+                                                'accept_offline_booking',
+                                            )
+                                        }
+                                    />
+                                </PolicySection>
+                            )}
 
                             <PolicySection title="Bookings">
                                 <ToggleRow

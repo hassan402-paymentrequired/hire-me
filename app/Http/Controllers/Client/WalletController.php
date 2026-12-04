@@ -8,9 +8,8 @@ use App\Models\ClientBankAccount;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
 use App\Services\PaystackService;
+use App\Services\WithdrawalService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 
 class WalletController extends Controller
@@ -119,119 +118,6 @@ class WalletController extends Controller
         ]);
     }
 
-    public function initializeTopUp(Request $request)
-    {
-        abort_unless(config('services.payengine.provider') !== 'payengine', 404);
-
-        $request->validate([
-            'amount' => 'required|numeric|min:100|max:1000000',
-        ]);
-        Log::info('Initializing wallet top-up', ['user_id' => auth()->id(), 'amount' => $request->amount]);
-
-        $user = auth()->user();
-        $wallet = Wallet::firstOrCreate(['user_id' => $user->id]);
-
-        try {
-            $reference = 'WLT_'.now()->timestamp.'_'.$user->id;
-
-            // Create pending transaction
-            $transaction = WalletTransaction::create([
-                'wallet_id' => $wallet->id,
-                'user_id' => $user->id,
-                'type' => 'deposit',
-                'amount' => $request->amount,
-                'balance_before' => $wallet->balance,
-                'balance_after' => $wallet->balance,
-                'status' => 'pending',
-                'description' => 'Wallet top-up',
-                'reference' => $reference,
-                'metadata' => [
-                    'email' => $user->email,
-                    'amount' => $request->amount,
-                ],
-            ]);
-
-            // Initialize Paystack payment
-            $paystackResponse = $this->paystack->initializeTransaction([
-                'email' => $user->email,
-                'amount' => (int) round($request->amount * 100),
-                'reference' => $reference,
-                'callback_url' => route('paystack.callback'),
-                'metadata' => [
-                    'user_id' => $user->id,
-                    'transaction_id' => $transaction->id,
-                    'type' => 'wallet_topup',
-                ],
-            ]);
-
-            if (! $paystackResponse['success']) {
-                $transaction->update(['status' => 'failed']);
-
-                return back()->with('error-toast', $paystackResponse['message'] ?? 'Failed to initialize payment');
-            }
-
-            return Inertia::location($paystackResponse['data']['authorization_url']);
-
-        } catch (\Exception $e) {
-            return back()->with('error-toast', 'Failed to initialize payment: '.$e->getMessage());
-        }
-    }
-
-    public function verifyTopUp(Request $request)
-    {
-        abort_unless(config('services.payengine.provider') !== 'payengine', 404);
-
-        $request->validate([
-            'reference' => 'required|string',
-        ]);
-
-        try {
-            $transaction = WalletTransaction::where('reference', $request->reference)
-                ->where('type', 'deposit')
-                ->where('status', 'pending')
-                ->firstOrFail();
-
-            // Verify with Paystack
-            $verification = $this->paystack->verifyTransaction($request->reference);
-
-            if ($verification['success'] && $verification['status'] === 'success') {
-                DB::beginTransaction();
-
-                $wallet = $transaction->wallet;
-                $wallet->deposit(
-                    $verification['amount'],
-                    $request->reference,
-                    'Wallet top-up via Paystack',
-                    ['paystack_reference' => $request->reference]
-                );
-
-                $transaction->update([
-                    'status' => 'completed',
-                    'balance_after' => $wallet->balance,
-                ]);
-
-                DB::commit();
-
-                return response()->json([
-                    'success' => true,
-                    'message' => 'Payment verified successfully',
-                ]);
-            }
-
-            $transaction->update(['status' => 'failed']);
-
-            return response()->json([
-                'success' => false,
-                'message' => $verification['message'] ?? 'Payment verification failed',
-            ], 400);
-        } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to verify payment: '.$e->getMessage(),
-            ], 500);
-        }
-    }
-
     public function createRecipient(Request $request)
     {
         abort_unless(config('services.payengine.provider') !== 'payengine', 404);
@@ -278,85 +164,21 @@ class WalletController extends Controller
         }
     }
 
-    public function withdraw(Request $request)
+    public function withdraw(Request $request, WithdrawalService $withdrawals)
     {
         abort_unless(config('services.payengine.provider') !== 'payengine', 404);
 
-        $request->validate([
+        $validated = $request->validate([
             'amount' => 'required|numeric|min:100|max:10000000',
             'recipient_code' => 'required|string',
             'account_name' => 'required|string',
             'bank_name' => 'required|string',
         ]);
 
-        $user = auth()->user();
-        $wallet = Wallet::firstOrCreate(['user_id' => $user->id]);
+        $error = $withdrawals->withdraw(auth()->user(), $validated);
 
-        // Check if user has sufficient available balance (balance - escrow)
-        if ($wallet->available_balance < $request->amount) {
-            return back()->with('error-toast', 'Insufficient available balance. You have funds held in escrow for active appointments.');
-        }
-
-        try {
-            DB::beginTransaction();
-
-            // Deduct from wallet
-            $balanceBefore = $wallet->balance;
-            $wallet->balance -= $request->amount;
-            $wallet->save();
-
-            // Create withdrawal transaction
-            $reference = 'WDR_'.now()->timestamp.'_'.$user->id;
-            $transaction = WalletTransaction::create([
-                'wallet_id' => $wallet->id,
-                'user_id' => $user->id,
-                'type' => 'withdrawal',
-                'amount' => -$request->amount,
-                'balance_before' => $balanceBefore,
-                'balance_after' => $wallet->balance,
-                'status' => 'pending',
-                'description' => "Withdrawal to {$request->bank_name} - {$request->account_name}",
-                'reference' => $reference,
-                'metadata' => [
-                    'recipient_code' => $request->recipient_code,
-                    'account_name' => $request->account_name,
-                    'bank_name' => $request->bank_name,
-                ],
-            ]);
-
-            // Initiate Paystack transfer
-            $transferResponse = $this->paystack->initiateTransfer([
-                'amount' => $request->amount,
-                'recipient_code' => $request->recipient_code,
-                'reason' => "Withdrawal to {$request->bank_name}",
-                'reference' => $reference,
-            ]);
-
-            if (! $transferResponse['success']) {
-                // Refund the amount
-                $wallet->balance += $request->amount;
-                $wallet->save();
-                $transaction->update(['status' => 'failed']);
-
-                DB::commit();
-
-                return back()->with('error-toast', $transferResponse['message'] ?? 'Failed to initiate withdrawal');
-            }
-
-            // Update transaction with transfer code
-            $transaction->update([
-                'metadata' => array_merge($transaction->metadata ?? [], [
-                    'paystack_transfer_code' => $transferResponse['data']['transfer_code'] ?? null,
-                ]),
-            ]);
-
-            DB::commit();
-
-            return back()->with('success-toast', 'Withdrawal initiated successfully. It will be processed shortly.');
-        } catch (\Exception $e) {
-            DB::rollBack();
-
-            return back()->with('error-toast', 'Failed to process withdrawal: '.$e->getMessage());
-        }
+        return $error
+            ? back()->with('error-toast', $error)
+            : back()->with('success-toast', 'Withdrawal initiated successfully. It will be processed shortly.');
     }
 }

@@ -5,8 +5,8 @@ import GuestLayout from '@/layouts/guest-layout';
 import { cn } from '@/lib/utils';
 import { becomeProvider } from '@/routes';
 import explore from '@/routes/explore';
-import { type Provider } from '@/types';
-import { Head, Link, router } from '@inertiajs/react';
+import { type Provider, type SharedData } from '@/types';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     ArrowRight,
     BadgeCheck,
@@ -27,10 +27,12 @@ interface WelcomeProps {
     featuredProviders: Provider[];
 }
 
-const perks = [
+const onlinePaymentPerk = { title: 'Pay by card or transfer', text: 'held until your appointment' };
+const inPersonPerk = { title: 'Pay at your visit', text: 'nothing to pay when you book' };
+
+const basePerks = [
     { title: 'Verified pros', text: 'ID-checked before they take bookings' },
     { title: 'Prices upfront', text: 'no haggling' },
-    { title: 'Pay from your wallet', text: 'deposit held until your appointment' },
     { title: 'Studio or home service', text: 'they can come to you' },
     { title: 'Instant confirmation', text: 'no back-and-forth DMs' },
     { title: 'Real reviews only', text: 'from completed bookings' },
@@ -53,10 +55,12 @@ const categoryTiles: CategoryTile[] = [
     { category: 'Cleaning', label: 'Home cleaning', hint: 'Deep cleans, move-in', icon: Sparkles, className: 'bg-lime text-forest' },
 ];
 
-const steps = [
+const onlinePaymentStep = { title: 'Pay safely', text: 'Pay by card or bank transfer. We hold it until after your appointment.' };
+const inPersonStep = { title: 'Pay at your visit', text: 'Nothing to pay when you book. Settle up with your pro on the day.' };
+
+const baseSteps = [
     { title: 'Find your pro', text: 'Search by service and area. Compare prices, photos and verified reviews side by side.' },
     { title: 'Pick a time', text: 'See live availability and book in a few taps — at the studio or at home.' },
-    { title: 'Pay safely', text: 'Pay a deposit from your Proxideck wallet. It is released after your appointment.' },
 ];
 
 function HeroSearch() {
@@ -116,12 +120,16 @@ function ContourLines() {
 }
 
 export default function Welcome({ featuredProviders }: WelcomeProps) {
+    const hasOnlinePayments = usePage<SharedData>().props.features?.online_payments ?? true;
+    const perks = [...basePerks, hasOnlinePayments ? onlinePaymentPerk : inPersonPerk];
+    const steps = [...baseSteps, hasOnlinePayments ? onlinePaymentStep : inPersonStep];
+
     return (
         <GuestLayout nav="none">
             <Head title="Book trusted artisans near you">
                 <meta
                     name="description"
-                    content="Book hair, nails, barbers, cleaners and technicians near you. See real prices and reviews, pick a time and pay safely from your Proxideck wallet."
+                    content={`Book hair, nails, barbers, cleaners and technicians near you. See real prices and reviews, pick a time and pay ${hasOnlinePayments ? 'safely online' : 'at your visit'}.`}
                 />
             </Head>
 
@@ -135,8 +143,8 @@ export default function Welcome({ featuredProviders }: WelcomeProps) {
                             Book trusted artisans near you, <span className="text-lime">in seconds.</span>
                         </h1>
                         <p className="max-w-150 text-lg leading-relaxed text-[#C9E2D3] sm:text-xl">
-                            Hair, nails, barbers, cleaners and technicians. See real prices and reviews, pick a time, and pay safely from
-                            your wallet.
+                            Hair, nails, barbers, cleaners and technicians. See real prices and reviews, pick a time, and pay{' '}
+                            {hasOnlinePayments ? 'safely online' : 'at your visit'}.
                         </p>
                         <HeroSearch />
                     </div>
@@ -252,7 +260,7 @@ export default function Welcome({ featuredProviders }: WelcomeProps) {
                         </div>
                     </TrustCard>
 
-                    <EscrowTrustCard />
+                    {hasOnlinePayments ? <EscrowTrustCard /> : <PricesTrustCard />}
 
                     <TrustCard title="Reviews you can trust" text="Only people who actually completed a booking can leave one.">
                         <div className="flex flex-col gap-2.5 rounded-2xl border border-line bg-white p-4">
@@ -261,7 +269,7 @@ export default function Welcome({ featuredProviders }: WelcomeProps) {
                                     <Star key={star} className="size-3.5 fill-forest text-forest" />
                                 ))}
                             </div>
-                            <p className="text-sm leading-snug">Silky, bouncy and no heat damage. Booked and paid in two minutes.</p>
+                            <p className="text-sm leading-snug">Silky, bouncy and no heat damage. Booked in two minutes.</p>
                             <span className="self-start rounded-full bg-mint px-2 py-1 text-xs font-bold text-leaf">Booked &amp; completed</span>
                         </div>
                     </TrustCard>
@@ -273,10 +281,10 @@ export default function Welcome({ featuredProviders }: WelcomeProps) {
                 <div className="flex flex-col gap-5 rounded-[32px] bg-ink p-10 sm:p-14">
                     <span className="self-start rounded-full bg-lime px-3 py-1.5 text-[13px] font-bold text-forest">For business</span>
                     <h2 className="max-w-140 text-4xl leading-tight font-bold tracking-tight text-white sm:text-[44px]">
-                        Fill your calendar. Get paid upfront.
+                        {hasOnlinePayments ? 'Fill your calendar. Get paid upfront.' : 'Fill your calendar. Skip the DMs.'}
                     </h2>
                     <p className="max-w-110 text-[17px] leading-relaxed text-sage">
-                        Online booking, deposits to your wallet, team schedules and reviews, all from one dashboard.
+                        Online booking, {hasOnlinePayments ? 'upfront payments, ' : ''}team schedules and reviews, all from one dashboard.
                     </p>
                     <Link href={becomeProvider()} className="flex h-13 items-center self-start rounded-full bg-lime px-6.5 font-bold text-forest">
                         List your business
@@ -359,11 +367,28 @@ function EscrowTrustCard() {
             <div className="flex flex-col gap-1.5 border-t border-white/10 px-7 pt-6 pb-7">
                 <div className="text-xl font-bold">Your money waits with us</div>
                 <p className="text-[15px] leading-relaxed text-sage">
-                    No-show or cancelled by the pro? Your deposit goes straight
-                    back to your wallet.
+                    No-show or cancelled by the pro? Your money goes back to the
+                    way you paid.
                 </p>
             </div>
         </div>
+    );
+}
+
+function PricesTrustCard() {
+    return (
+        <TrustCard title="Know the price first" text="See the full price before you book, then pay your pro at the visit.">
+            <div className="flex flex-col gap-2.5 rounded-2xl border border-line bg-white p-4 text-[15px]">
+                <div className="flex justify-between">
+                    <span>Silk press</span>
+                    <strong>₦25,000</strong>
+                </div>
+                <div className="flex justify-between border-t border-line pt-2.5 text-moss">
+                    <span>To pay today</span>
+                    <strong className="text-leaf">₦0</strong>
+                </div>
+            </div>
+        </TrustCard>
     );
 }
 

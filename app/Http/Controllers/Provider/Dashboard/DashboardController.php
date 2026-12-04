@@ -206,7 +206,7 @@ class DashboardController extends Controller
                 'label' => 'Payout issues',
                 'description' => 'Failed or delayed withdrawals need your attention.',
                 'href' => '/wallet/withdraw',
-                'action_label' => 'Open wallet',
+                'action_label' => 'Open earnings',
                 'tone' => 'warning',
             ] : null,
             (! $user->is_verified && (! $existingVerification || $existingVerification->status === 'rejected')) ? [

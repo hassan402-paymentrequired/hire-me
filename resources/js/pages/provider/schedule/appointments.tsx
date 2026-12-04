@@ -128,6 +128,12 @@ const paymentState = (appointment: Appointment) => {
     }
 
     switch (appointment.escrow_status) {
+        case 'pending':
+            return {
+                label: 'Awaiting payment',
+                className:
+                    'bg-[#FFF4D6] text-[#7A5200]',
+            };
         case 'released':
             return {
                 label: 'Paid out',

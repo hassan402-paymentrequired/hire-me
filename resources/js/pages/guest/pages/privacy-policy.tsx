@@ -15,21 +15,21 @@ export default function PrivacyPolicy({ title }: { title: string }) {
                 {
                     id: 'collect',
                     title: 'What we collect',
-                    body: 'Your name, email, phone number and saved addresses; your booking history; wallet transactions; and basic device information we use to keep your account secure.',
+                    body: 'Your name, email, phone number and saved addresses; your booking history; payment history; and basic device information we use to keep your account secure.',
                 },
                 {
                     id: 'use',
                     title: 'How we use it',
-                    body: 'To create and manage bookings, process wallet payments and refunds, send booking updates, prevent fraud, and improve Proxideck. You choose which booking updates reach you by email or push in Account settings.',
+                    body: 'To create and manage bookings, process payments and refunds, send booking updates, prevent fraud, and improve Proxideck. You choose which booking updates reach you by email or push in Account settings.',
                 },
                 {
                     id: 'share',
                     title: 'Who we share it with',
-                    body: 'The pro you book sees your name, phone number and, for home-service bookings, your address. Our payment partner processes wallet top-ups and withdrawals. We do not sell your data.',
+                    body: 'The pro you book sees your name, phone number and, for home-service bookings, your address. Our payment partner processes payments, refunds and payouts. We do not sell your data.',
                 },
                 {
                     id: 'payments',
-                    title: 'Payments and your wallet',
+                    title: 'Payments',
                     body: 'Card and bank details are handled by our licensed payment partner. Proxideck stores only the references needed to show your transaction history.',
                 },
                 {

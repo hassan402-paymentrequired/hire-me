@@ -23,7 +23,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import AdminLayout from '@/layouts/admin-layout';
 import { BreadcrumbItem } from '@/types';
-import { Head, useForm } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
 import { AlertCircle, Calendar, CheckCircle2 } from 'lucide-react';
 import { useState } from 'react';
 
@@ -35,6 +35,8 @@ interface Report {
     user_email: string;
     appointment_id: number | null;
     provider_name: string;
+    reported_by: 'client' | 'provider';
+    held_amount: number;
     resolved_at: string | null;
     resolved_by: number | null;
     created_at: string;
@@ -68,9 +70,11 @@ const breadcrumbs: BreadcrumbItem[] = [
 export default function ModerationReports({ reports, filters }: Props) {
     const [resolvingReport, setResolvingReport] = useState<Report | null>(null);
     const [actionTaken, setActionTaken] = useState('');
-    const [penaltyApplied, setPenaltyApplied] = useState('');
+    const [penaltyApplied, setPenaltyApplied] = useState('none');
+    const [paymentAction, setPaymentAction] = useState('none');
+    const [isResolving, setIsResolving] = useState(false);
 
-    const { data, setData, get, post, processing } = useForm({
+    const { data, setData, get } = useForm({
         status: filters.status || '',
         reason: filters.reason || '',
     });
@@ -82,20 +86,36 @@ export default function ModerationReports({ reports, filters }: Props) {
         });
     };
 
+    const closeResolve = () => {
+        setResolvingReport(null);
+        setActionTaken('');
+        setPenaltyApplied('none');
+        setPaymentAction('none');
+    };
+
+    const reportedParty =
+        resolvingReport?.reported_by === 'client'
+            ? resolvingReport.provider_name
+            : 'the client';
+
     const handleResolve = () => {
         if (!resolvingReport) return;
 
-        post(`/admin/moderation/reports/${resolvingReport.id}/resolve`, {
-            data: {
+        router.post(
+            `/admin/moderation/reports/${resolvingReport.id}/resolve`,
+            {
                 action_taken: actionTaken,
-                penalty_applied: penaltyApplied || null,
+                penalty_applied:
+                    penaltyApplied === 'none' ? null : penaltyApplied,
+                payment_action: paymentAction,
             },
-            onSuccess: () => {
-                setResolvingReport(null);
-                setActionTaken('');
-                setPenaltyApplied('');
+            {
+                preserveScroll: true,
+                onStart: () => setIsResolving(true),
+                onSuccess: closeResolve,
+                onFinish: () => setIsResolving(false),
             },
-        });
+        );
     };
 
     const getReasonBadgeVariant = (reason: string) => {
@@ -173,14 +193,22 @@ export default function ModerationReports({ reports, filters }: Props) {
                                     searchable={false}
                                     options={[
                                         { value: 'all', label: 'All reasons' },
-                                        { value: 'fraud', label: 'Fraud' },
+                                        { value: 'no-show', label: 'No-show' },
                                         {
-                                            value: 'inappropriate',
-                                            label: 'Inappropriate',
+                                            value: 'poor-service',
+                                            label: 'Poor service',
                                         },
                                         {
-                                            value: 'harassment',
-                                            label: 'Harassment',
+                                            value: 'incorrect-price',
+                                            label: 'Incorrect price',
+                                        },
+                                        {
+                                            value: 'unprofessional',
+                                            label: 'Unprofessional behaviour',
+                                        },
+                                        {
+                                            value: 'safety-concern',
+                                            label: 'Safety concern',
                                         },
                                         { value: 'other', label: 'Other' },
                                     ]}
@@ -314,9 +342,7 @@ export default function ModerationReports({ reports, filters }: Props) {
                     open={!!resolvingReport}
                     onOpenChange={(open) => {
                         if (!open) {
-                            setResolvingReport(null);
-                            setActionTaken('');
-                            setPenaltyApplied('');
+                            closeResolve();
                         }
                     }}
                 >
@@ -324,8 +350,9 @@ export default function ModerationReports({ reports, filters }: Props) {
                         <DialogHeader>
                             <DialogTitle>Resolve Report</DialogTitle>
                             <DialogDescription>
-                                Provide details about the action taken to
-                                resolve this report.
+                                {resolvingReport?.held_amount
+                                    ? `₦${resolvingReport.held_amount.toLocaleString()} is on hold for this booking until you decide.`
+                                    : 'No payment is on hold for this booking.'}
                             </DialogDescription>
                         </DialogHeader>
 
@@ -345,9 +372,38 @@ export default function ModerationReports({ reports, filters }: Props) {
                                 />
                             </div>
 
+                            {!!resolvingReport?.held_amount && (
+                                <div className="space-y-2">
+                                    <Label htmlFor="payment_action">
+                                        Held payment
+                                    </Label>
+                                    <AppSelect
+                                        id="payment_action"
+                                        value={paymentAction}
+                                        onChange={setPaymentAction}
+                                        size="sm"
+                                        searchable={false}
+                                        options={[
+                                            {
+                                                value: 'none',
+                                                label: 'Leave it, pay out as normal',
+                                            },
+                                            {
+                                                value: 'refund',
+                                                label: 'Refund the client in full',
+                                            },
+                                            {
+                                                value: 'release',
+                                                label: 'Pay the provider now',
+                                            },
+                                        ]}
+                                    />
+                                </div>
+                            )}
+
                             <div className="space-y-2">
                                 <Label htmlFor="penalty_applied">
-                                    Penalty Applied (Optional)
+                                    Penalty for {reportedParty} (optional)
                                 </Label>
                                 <AppSelect
                                     value={penaltyApplied}
@@ -371,17 +427,13 @@ export default function ModerationReports({ reports, filters }: Props) {
                         <DialogFooter>
                             <Button
                                 variant="outline"
-                                onClick={() => {
-                                    setResolvingReport(null);
-                                    setActionTaken('');
-                                    setPenaltyApplied('');
-                                }}
+                                onClick={closeResolve}
                             >
                                 Cancel
                             </Button>
                             <Button
                                 onClick={handleResolve}
-                                disabled={!actionTaken || processing}
+                                disabled={!actionTaken || isResolving}
                             >
                                 Resolve Report
                             </Button>

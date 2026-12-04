@@ -2,16 +2,22 @@ import { SiteNav } from '@/components/site/site-nav';
 import GuestLayout from '@/layouts/guest-layout';
 import { becomeProvider } from '@/routes';
 import explore from '@/routes/explore';
-import { Head, Link } from '@inertiajs/react';
+import { type SharedData } from '@/types';
+import { Head, Link, usePage } from '@inertiajs/react';
 
-const principles = [
+const getPrinciples = (hasOnlinePayments: boolean) => [
     { title: 'Show the real price', text: 'Prices are on the page before you book. What you see is what you pay, unless you add something on the day.' },
-    { title: 'Protect both sides', text: 'Payments sit in escrow, so customers are covered if a pro doesn’t show, and pros are covered if a customer doesn’t.' },
+    { title: 'Protect both sides', text: hasOnlinePayments
+            ? 'Online payments are held until the visit is done, so customers are covered if a pro doesn’t show, and pros are covered if a customer doesn’t.'
+            : 'We check every pro’s ID before they’re listed, and our team looks into every problem reported on a booking.' },
     { title: 'Earn every review', text: 'Only completed bookings can be reviewed. No bought stars, no fake praise.' },
-    { title: 'Built for here', text: 'Naira pricing, bank-transfer top-ups and home service across the city. Made for how Lagos actually books.' },
+    { title: 'Built for here', text: 'Naira pricing, real availability and home service across the city. Made for how Lagos actually books.' },
 ];
 
 export default function About({ title }: { title: string }) {
+    const hasOnlinePayments = usePage<SharedData>().props.features?.online_payments ?? true;
+    const principles = getPrinciples(hasOnlinePayments);
+
     return (
         <GuestLayout nav="none">
             <Head title={title} />
@@ -43,7 +49,7 @@ export default function About({ title }: { title: string }) {
                     </p>
                     <p>
                         We built Proxideck to fix both sides. Customers see real prices, real reviews and real availability. Pros get a booking
-                        page, a calendar and a wallet that pays them, without chasing anyone.
+                        page, a calendar and fewer no-shows, without chasing anyone.
                     </p>
                 </div>
             </section>
@@ -66,7 +72,8 @@ export default function About({ title }: { title: string }) {
                     <span className="font-bold text-leaf">For customers</span>
                     <h3 className="text-4xl leading-tight font-bold tracking-tight">Find someone good, near you, today.</h3>
                     <p className="text-[17px] leading-relaxed text-moss">
-                        Compare prices and reviews, pick a time that suits you, and pay safely from your wallet.
+                        Compare prices and reviews, pick a time that suits you, and pay{' '}
+                        {hasOnlinePayments ? 'safely by card or transfer' : 'at your visit'}.
                     </p>
                     <Link href={explore.index()} className="mt-auto self-start rounded-full bg-forest px-6 py-3.5 font-bold text-white">
                         Explore venues
@@ -76,7 +83,7 @@ export default function About({ title }: { title: string }) {
                     <span className="font-bold text-lime">For pros</span>
                     <h3 className="text-4xl leading-tight font-bold tracking-tight">Spend your time on the work, not the admin.</h3>
                     <p className="text-[17px] leading-relaxed text-sage">
-                        A booking page, team calendar, payments into your wallet, and reviews that build your name.
+                        A booking page, team calendar, {hasOnlinePayments ? 'payouts to your bank, ' : ''}and reviews that build your name.
                     </p>
                     <Link href={becomeProvider()} className="mt-auto self-start rounded-full bg-lime px-6 py-3.5 font-bold text-forest">
                         List your business

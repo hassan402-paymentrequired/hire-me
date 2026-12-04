@@ -71,7 +71,7 @@ This SOP answers the CTO question: *“When something goes wrong, who gets the m
 | **Provider cancels** | Provider | Full refund to client | `ScheduleController::cancelAppointment` |
 | **Provider never confirms** (system) | Job ~1h before start | Full refund; client notified with alternatives | `AutoCancelUnconfirmedAppointmentJob` |
 | **Client confirms complete** | Client | Immediate release to provider (minus fee) | `AppointmentController::complete` → `releaseHeldPayment` |
-| **Provider marks complete, client silent** | Job 15min after `end_time` | Auto-release to provider | `CreditCompletedAppointmentDeplay` |
+| **Provider marks complete, client silent** | Job 24h after `end_time` | Auto-release to provider | `CreditCompletedAppointmentDeplay` |
 | **Provider marks complete, client disputes** | Client report | Escrow may already be held or released — see dispute workflow | Manual admin |
 
 > **Note:** `WALLET_ESCROW_IMPLEMENTATION.md` mentions a 5-hour cutoff; **live code uses 12 hours** (`APPOINTMENT_CHANGE_CUTOFF_HOURS`). This SOP follows the code.
@@ -91,7 +91,7 @@ flowchart TD
     D -->|Client marks complete| F[Payment released immediately]
     E --> G{Client confirms?}
     G -->|Yes| F
-    G -->|No action 15min after end| H[Auto-release job]
+    G -->|No action 24h after end| H[Auto-release job]
     H --> F
     F --> I[Optional review]
 ```
@@ -115,7 +115,7 @@ flowchart TD
 - Linked `appointment_id`, `user_id` (reporter)  
 - Resolution: `action_taken`, `penalty_applied`, `resolved_at`  
 
-**Important:** Resolving a report in admin **does not automatically move escrow**. Admin must align appointment status + wallet with the decision (see below).
+**Important:** An open report freezes the held payment. When resolving, the admin can refund the client in full, pay the provider now, or leave it to pay out as normal. Split refunds are still manual.
 
 ---
 
@@ -144,7 +144,7 @@ Use after reviewing appointment timeline, messages (future), wallet transactions
 | **Client false dispute** (work was fine) | Pay provider | Release if held | Warn client |
 | **Provider cancels last minute** | Full refund (automatic) | Already refunded by system | Track repeat cancels |
 | **Payment released but client disputes after** | Case-by-case | `refundUpfrontPayment` from provider wallet if balance allows | Admin wallet tools |
-| **Both parties unresponsive** | Follow auto-release rules | Job handles after end_time + 15min | Only if escrow abnormally stuck |
+| **Both parties unresponsive** | Follow auto-release rules | Job handles after end_time + 24h | Only if escrow abnormally stuck |
 
 **Default bias:** If service clearly did not happen and escrow is `held`, **refund the client**. If service clearly happened and client refuses to confirm, **release to provider** after grace period (already automated).
 
@@ -247,7 +247,7 @@ Provider-configured cancellation penalty in Advanced Settings may exist in UI; *
 |------|----------------|
 | Provider marks job complete | Client emailed to confirm (`AwaitingClientConfirmation`) |
 | Client confirms | Payment released immediately |
-| Client does nothing | **15 minutes after appointment end time**, system auto-releases if escrow still held |
+| Client does nothing | **24 hours after appointment end time**, system auto-releases if escrow still held |
 | Client marks complete first | Payment released immediately; provider side updated |
 
 Support should **not** manually release unless auto-job failed — check queue/cron for `CreditCompletedAppointmentDeplay`.

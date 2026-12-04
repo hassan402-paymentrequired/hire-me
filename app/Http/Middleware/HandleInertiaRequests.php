@@ -2,10 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\Subscriptions\SubscriptionFeature;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
-use App\Support\Subscriptions\SubscriptionFeature;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -48,13 +48,14 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user() ? (function ($user) {
                     $wallet = \App\Models\Wallet::where('user_id', $user->id)->first();
+
                     return [
                         ...$user->toArray(),
                         'business_profile' => $user->businessProfile,
                         'has_provider_setup' => $user->hasProviderSetup(),
                         'has_setup_business_policy' => $user->businessProfile?->has_setup_business_policy ?? false,
                         'can_access_provider_workspace' => $user->canAccessProviderWorkspace(),
-                        'wallet' => $wallet ? [
+                        'wallet' => $wallet && $wallet->balance > 0 ? [
                             'balance' => $wallet->balance,
                             'escrow_balance' => $wallet->escrow_balance,
                             'available_balance' => $wallet->available_balance,
@@ -69,13 +70,14 @@ class HandleInertiaRequests extends Middleware
                     'role' => $admin->role,
                 ] : null,
             ],
-            'sidebarOpen' => !$request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'flash' => [
                 'success' => $request->session()->get('success-toast'),
                 'error' => $request->session()->get('error-toast'),
             ],
             'features' => [
                 'subscriptions' => SubscriptionFeature::enabled(),
+                'online_payments' => (bool) config('features.online_payments'),
                 'job_board' => (bool) config('features.job_board', false),
                 'provider_widget' => (bool) config('features.provider_widget', false),
             ],

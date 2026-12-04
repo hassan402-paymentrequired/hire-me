@@ -7,8 +7,8 @@ use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
 use Illuminate\Http\Request;
-use Inertia\Inertia;
 use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
 
 class UserManagementController extends Controller
 {
@@ -85,7 +85,7 @@ class UserManagementController extends Controller
 
         $validated = $request->validate([
             'name' => 'sometimes|string|max:255',
-            'email' => 'sometimes|email|unique:users,email,' . $id,
+            'email' => 'sometimes|email|unique:users,email,'.$id,
             'role' => 'sometimes|in:client,provider,admin',
             'is_verified' => 'sometimes|boolean',
         ]);
@@ -106,7 +106,7 @@ class UserManagementController extends Controller
 
         $validated = $request->validate([
             'balance' => ['required', 'numeric', 'min:0'],
-            'escrow_balance' => ['required', 'numeric', 'min:0', 'lte:balance'],
+            'escrow_balance' => ['required', 'numeric', 'min:0'],
             'reason' => ['nullable', 'string', 'max:255'],
         ]);
 
@@ -143,10 +143,12 @@ class UserManagementController extends Controller
             ]);
 
             DB::commit();
+
             return back()->with('success-toast', 'Wallet updated successfully.');
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->with('error-toast', 'Failed to update wallet: ' . $e->getMessage());
+
+            return back()->with('error-toast', 'Failed to update wallet: '.$e->getMessage());
         }
     }
 
@@ -156,7 +158,7 @@ class UserManagementController extends Controller
 
         // TODO: Add suspended_at field to users table
         // For now, we can use a settings field or create a separate table
-        $user->update(['email_verified_at' => null]); 
+        $user->update(['email_verified_at' => null]);
 
         return back()->with('success-toast', 'User suspended successfully.');
     }
@@ -191,7 +193,8 @@ class UserManagementController extends Controller
                 ->with('success-toast', 'User deleted successfully.');
         } catch (\Exception $e) {
             DB::rollBack();
-            return back()->with('error-toast', 'Failed to delete user: ' . $e->getMessage());
+
+            return back()->with('error-toast', 'Failed to delete user: '.$e->getMessage());
         }
     }
 }

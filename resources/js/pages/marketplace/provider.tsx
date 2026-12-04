@@ -680,7 +680,7 @@ export default function ProviderProfile({
         allowsVisitProvider(deliveryMode) &&
             !allowsHomeService(deliveryMode) &&
             'Visit the studio',
-        provider.acceptsOnlinePayment && 'Pay by wallet or card',
+        provider.acceptsOnlinePayment && 'Pay by card or transfer',
         provider.acceptsOfflinePayment && 'Pay at the venue',
         provider.isVerified && 'Verified business',
     ].filter((item): item is string => Boolean(item));
@@ -1554,10 +1554,10 @@ export default function ProviderProfile({
                                 </span>
                                 <div className="text-sm">
                                     <p className="font-semibold">
-                                        Pay with your Proxideck wallet
+                                        Pay by card or bank transfer
                                     </p>
                                     <p className="mt-0.5 text-white/75">
-                                        Deposit held safely until your
+                                        Held safely until your
                                         appointment.
                                     </p>
                                 </div>
