@@ -2,7 +2,6 @@
 
 namespace App\Http\Middleware;
 
-use App\Enum\UserRoleEnum;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -19,7 +18,7 @@ class EnsureSetup
         $user = $request->user();
 
         // Allow guests - they can access all public routes
-        if (!$user) {
+        if (! $user) {
             return $next($request);
         }
 
@@ -34,9 +33,9 @@ class EnsureSetup
         }
 
         // Allow client wallet routes for all authenticated users (clients and providers)
-        // Client routes: wallet.index, wallet.top-up.*, wallet.client.withdraw.*
+        // Client routes: wallet.index, wallet.client.withdraw.*
         // Provider routes: wallet.withdraw.* - protected by 'provider' middleware
-        if ($request->routeIs('wallet.index', 'wallet.top-up.*', 'wallet.client.withdraw.*')) {
+        if ($request->routeIs('wallet.index', 'wallet.client.withdraw.*')) {
             return $next($request);
         }
 
@@ -51,7 +50,7 @@ class EnsureSetup
             if ($user->canAccessProviderWorkspace()) {
                 return $next($request);
             }
-            
+
             // Check if they're trying to access provider management routes without setup
             return redirect()->route('onboarding.index')
                 ->with('error-toast', 'Please complete your provider profile before continuing.');

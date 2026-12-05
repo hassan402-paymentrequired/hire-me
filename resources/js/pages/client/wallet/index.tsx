@@ -13,9 +13,9 @@ import AccountLayout from '@/layouts/account-layout';
 import { cn } from '@/lib/utils';
 import walletRoutes from '@/routes/wallet';
 import { recipient as withdrawRecipient } from '@/routes/wallet/client/withdraw';
-import { Head, Link, router, useForm } from '@inertiajs/react';
-import { Copy, Loader2, Lock, Minus, Plus } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { Head, router, useForm } from '@inertiajs/react';
+import { Loader2, Lock, Minus, Plus } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 
 interface WalletData {
@@ -77,13 +77,6 @@ interface Props {
     banks?: Bank[];
     bankAccount?: BankAccount | null;
     paymentProvider: string;
-    payengineWallet: {
-        is_configured: boolean;
-        account_number: string | null;
-        status: string | null;
-        bank_name: string | null;
-        account_name: string;
-    };
 }
 
 type TransactionFilter = 'all' | 'in' | 'out';
@@ -119,7 +112,7 @@ function isMoneyIn(transaction: Transaction): boolean {
 
 function transactionKind(type: string): string {
     const kinds: Record<string, string> = {
-        deposit: 'Top-up',
+        deposit: 'Payment',
         withdrawal: 'Withdrawal',
         escrow_hold: 'Booking deposit',
         payment_hold: 'Booking deposit',
@@ -142,8 +135,8 @@ function transactionTitle(
     switch (transaction.type) {
         case 'deposit':
             return paymentProvider === 'payengine'
-                ? 'Bank transfer top-up'
-                : 'Card top-up';
+                ? 'Bank transfer'
+                : 'Card payment';
         case 'withdrawal':
             return 'Withdrawal to bank';
         case 'escrow_hold':
@@ -191,16 +184,10 @@ export default function WalletIndex({
     banks = [],
     bankAccount = null,
     paymentProvider,
-    payengineWallet,
 }: Props) {
-    const [topUpAmount, setTopUpAmount] = useState('');
-    const [isProcessing, setIsProcessing] = useState(false);
     const [showAddBank, setShowAddBank] = useState(false);
     const [isWithdrawOpen, setIsWithdrawOpen] = useState(false);
     const [filter, setFilter] = useState<TransactionFilter>('all');
-    const topUpRef = useRef<HTMLElement>(null);
-    const topUpInputRef = useRef<HTMLInputElement>(null);
-
     const usesPayEngine = paymentProvider === 'payengine';
     const hasBankAccount = !!bankAccount;
     const [wholeBalance, balanceKobo] = Number(wallet.balance || 0)
@@ -249,45 +236,6 @@ export default function WalletIndex({
             }),
         [transactions.data, filter],
     );
-
-    const scrollToTopUp = () => {
-        topUpRef.current?.scrollIntoView({
-            behavior: 'smooth',
-            block: 'center',
-        });
-        topUpInputRef.current?.focus({ preventScroll: true });
-    };
-
-    const handleTopUp = (event: React.FormEvent) => {
-        event.preventDefault();
-        const amount = parseFloat(topUpAmount);
-
-        if (!amount || amount < 100 || amount > 1000000) {
-            toast.error('Enter an amount between ₦100 and ₦1,000,000.');
-
-            return;
-        }
-
-        setIsProcessing(true);
-        router.post(
-            walletRoutes.topUp.initialize.url(),
-            { amount },
-            { onFinish: () => setIsProcessing(false) },
-        );
-    };
-
-    const copyAccountNumber = async () => {
-        if (!payengineWallet.account_number) {
-            return;
-        }
-
-        try {
-            await navigator.clipboard.writeText(payengineWallet.account_number);
-            toast.success('Account number copied');
-        } catch {
-            toast.error('Could not copy the account number.');
-        }
-    };
 
     const handleAddOrUpdateBank = (event: React.FormEvent) => {
         event.preventDefault();
@@ -341,7 +289,7 @@ export default function WalletIndex({
         <AccountLayout
             active="wallet"
             title="Wallet"
-            description="Top up once, pay deposits in a tap, get refunds back instantly."
+            description="You now pay for each booking by card or transfer. Withdraw anything left here to your bank."
         >
             <Head title="My Wallet" />
 
@@ -386,24 +334,6 @@ export default function WalletIndex({
                     </div>
 
                     <div className="flex flex-wrap gap-3">
-                        {usesPayEngine && !payengineWallet.is_configured ? (
-                            <Link
-                                href={walletRoutes.payengine.setup.url()}
-                                className="inline-flex h-12 items-center gap-2 rounded-full bg-lime px-6 text-[15px] font-bold text-forest transition hover:brightness-95"
-                            >
-                                <Plus className="size-4" />
-                                Add money
-                            </Link>
-                        ) : (
-                            <button
-                                type="button"
-                                onClick={scrollToTopUp}
-                                className="inline-flex h-12 items-center gap-2 rounded-full bg-lime px-6 text-[15px] font-bold text-forest transition hover:brightness-95"
-                            >
-                                <Plus className="size-4" />
-                                Add money
-                            </button>
-                        )}
                         {!usesPayEngine && (
                             <button
                                 type="button"
@@ -418,137 +348,7 @@ export default function WalletIndex({
                 </div>
             </section>
 
-            <div className="grid gap-4 md:grid-cols-2">
-                <section ref={topUpRef} className={cardClass}>
-                    {usesPayEngine ? (
-                        <>
-                            <div className="flex items-center justify-between gap-3">
-                                <h2 className="text-lg font-bold">
-                                    Top up by bank transfer
-                                </h2>
-                                <span className="rounded-full bg-mint px-2.5 py-1 text-[11px] font-semibold text-leaf">
-                                    Instant
-                                </span>
-                            </div>
-                            {payengineWallet.is_configured ? (
-                                <>
-                                    <dl className="mt-4 space-y-3 rounded-2xl bg-paper px-4 py-4 text-sm">
-                                        <div className="flex items-center justify-between gap-3">
-                                            <dt className="text-moss">Bank</dt>
-                                            <dd className="font-semibold">
-                                                {payengineWallet.bank_name ??
-                                                    'Partner bank'}
-                                            </dd>
-                                        </div>
-                                        <div className="flex items-center justify-between gap-3">
-                                            <dt className="text-moss">
-                                                Account number
-                                            </dt>
-                                            <dd className="flex items-center gap-2">
-                                                <span className="text-lg font-bold tracking-wide">
-                                                    {
-                                                        payengineWallet.account_number
-                                                    }
-                                                </span>
-                                                <button
-                                                    type="button"
-                                                    onClick={copyAccountNumber}
-                                                    aria-label="Copy account number"
-                                                    className="grid size-8 place-items-center rounded-lg border border-line bg-white transition hover:bg-paper"
-                                                >
-                                                    <Copy className="size-3.5" />
-                                                </button>
-                                            </dd>
-                                        </div>
-                                        <div className="flex items-center justify-between gap-3">
-                                            <dt className="text-moss">Name</dt>
-                                            <dd className="text-right font-semibold">
-                                                {payengineWallet.account_name}
-                                            </dd>
-                                        </div>
-                                    </dl>
-                                    <p className="mt-4 text-xs text-moss">
-                                        Money sent to this account lands in your
-                                        wallet within a minute.
-                                    </p>
-                                </>
-                            ) : (
-                                <>
-                                    <p className="mt-3 text-sm text-moss">
-                                        Get your own account number. Money you
-                                        send to it lands in your wallet within a
-                                        minute.
-                                    </p>
-                                    <Link
-                                        href={walletRoutes.payengine.setup.url()}
-                                        className={cn(
-                                            primaryButtonClass,
-                                            'mt-5',
-                                        )}
-                                    >
-                                        Set up account number
-                                    </Link>
-                                </>
-                            )}
-                        </>
-                    ) : (
-                        <>
-                            <div className="flex items-center justify-between gap-3">
-                                <h2 className="text-lg font-bold">
-                                    Top up by card
-                                </h2>
-                                <span className="rounded-full bg-mint px-2.5 py-1 text-[11px] font-semibold text-leaf">
-                                    Instant
-                                </span>
-                            </div>
-                            <form
-                                onSubmit={handleTopUp}
-                                className="mt-4 rounded-2xl bg-paper p-4"
-                            >
-                                <Label htmlFor="amount" className="text-moss">
-                                    Amount (₦)
-                                </Label>
-                                <div className="mt-2 flex gap-2">
-                                    <Input
-                                        ref={topUpInputRef}
-                                        id="amount"
-                                        type="number"
-                                        min="100"
-                                        step="100"
-                                        value={topUpAmount}
-                                        onChange={(event) =>
-                                            setTopUpAmount(event.target.value)
-                                        }
-                                        placeholder="e.g. 20000"
-                                        className="h-12 rounded-full bg-white px-4"
-                                        required
-                                    />
-                                    <button
-                                        type="submit"
-                                        disabled={
-                                            isProcessing ||
-                                            !topUpAmount ||
-                                            parseFloat(topUpAmount) < 100
-                                        }
-                                        className={cn(
-                                            primaryButtonClass,
-                                            'shrink-0',
-                                        )}
-                                    >
-                                        {isProcessing && (
-                                            <Loader2 className="size-4 animate-spin" />
-                                        )}
-                                        Top up
-                                    </button>
-                                </div>
-                            </form>
-                            <p className="mt-4 text-xs text-moss">
-                                Minimum ₦100. You'll finish paying on Paystack.
-                            </p>
-                        </>
-                    )}
-                </section>
-
+            <div>
                 <section className={cardClass}>
                     <h2 className="text-lg font-bold">
                         Held for upcoming bookings
@@ -593,8 +393,8 @@ export default function WalletIndex({
                         </ul>
                     )}
                     <p className="mt-4 text-xs leading-5 text-moss">
-                        If the pro cancels or doesn&rsquo;t show, held money
-                        goes straight back to Available.
+                        If the pro cancels, your money goes back to the way you
+                        paid.
                     </p>
                 </section>
             </div>
@@ -646,7 +446,7 @@ export default function WalletIndex({
                         }
                         description={
                             transactions.data.length === 0
-                                ? 'Top up once and pay deposits in a tap. Refunds land back here instantly.'
+                                ? 'Your booking payments and refunds will show here.'
                                 : 'No transactions match this filter on this page.'
                         }
                         className="mt-4 rounded-[20px] border border-line py-10"

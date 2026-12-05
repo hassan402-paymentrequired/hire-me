@@ -33,6 +33,7 @@ it('lets a seeded provider reach the dashboard instead of onboarding', function 
 });
 
 it('fills the demo provider dashboard with appointments and reviews', function () {
+    $this->travelTo(now()->setTime(9, 0)); // Late at night there are no visits left today
     $this->seed([CategorySeeder::class, ProviderSeeder::class, \Database\Seeders\ProviderDashboardSeeder::class]);
 
     $provider = User::where('email', 'provider1@proxideck.test')->firstOrFail();

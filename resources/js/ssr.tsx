@@ -13,7 +13,8 @@ createServer((page) =>
         resolve: (name) =>
             resolvePageComponent(
                 `./pages/${name}.tsx`,
-                import.meta.glob('./pages/**/*.tsx'),
+                // The job board is parked until a later release (see routes/web.php).
+            import.meta.glob(['./pages/**/*.tsx', '!./pages/*/jobs/**']),
             ),
         setup: ({ App, props }) => {
             return <App {...props} />;  

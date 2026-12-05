@@ -3,55 +3,40 @@
 namespace App\Jobs;
 
 use App\Models\Appointment;
-use App\Models\Wallet;
+use App\Services\BookingCheckoutService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Support\Facades\DB;
 
 class CreditCompletedAppointmentDeplay implements ShouldQueue
 {
     use Queueable;
 
     /**
-     * Create a new job instance.
-     */
-    public function __construct()
-    {
-        //
-    }
-
-    /**
-     * Execute the job.
+     * Closes finished visits the client said nothing about, and pays the provider for them.
+     * The wait gives the client time to report a problem. A reported visit stays put until an admin settles it.
      */
     public function handle(): void
     {
-        // Automatically release funds for appointments whose end time is at least
-        // 15 minutes in the past and whose escrow is still held.
-        Appointment::whereIn('status', ['confirmed', 'pending_completion'])
+        $checkouts = app(BookingCheckoutService::class);
+        $holdHours = (int) config('fees.payout_hold_hours', 24);
+        $finished = fn () => Appointment::query()
+            ->where('end_time', '<=', now()->subHours($holdHours))
+            ->whereDoesntHave('reports', fn ($query) => $query->open());
+
+        $finished()
+            ->whereIn('status', ['confirmed', 'pending_completion', 'completed'])
             ->whereNull('payment_released_at')
-            // ->whereNull('provider_credited_at') // we don't have the coloumn
             ->where('escrow_status', 'held')
-            ->where('end_time', '<=', now()->subMinutes(15))
-            ->chunk(1000, function ($appointments) {
-                $appointments->each(function ($appointment) {
-                    // Extra safety guard
-                    if ($appointment->escrow_status !== 'held' || $appointment->escrow_amount <= 0) {
-                        return;
-                    }
-
-                    $clientWallet = Wallet::firstOrCreate(['user_id' => $appointment->client_id]);
-                    $clientWallet->releaseHeldPayment(
-                        $appointment->escrow_amount,
-                        $appointment,
-                        'Automatic payment release 15 minutes after appointment end time'
-                    );
-
-                    $appointment->update([
-                        'status' => 'completed',
-                        'escrow_status' => 'released',
-                        'payment_released_at' => now(),
-                    ]);
-                });
+            ->eachById(function (Appointment $appointment) use ($checkouts, $holdHours): void {
+                if ($checkouts->release($appointment, "Automatic payment release {$holdHours} hours after the appointment")) {
+                    $appointment->update(['status' => 'completed']);
+                }
             });
+
+        // Paid in person: there is no money to move, the client just never confirmed.
+        $finished()
+            ->where('status', 'pending_completion')
+            ->where('payment_method', 'offline')
+            ->eachById(fn (Appointment $appointment) => $appointment->update(['status' => 'completed']));
     }
 }

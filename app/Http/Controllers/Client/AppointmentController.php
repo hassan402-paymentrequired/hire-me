@@ -7,12 +7,13 @@ use App\Jobs\DeleteGoogleCalendarEventJob;
 use App\Jobs\SyncAppointmentToGoogleCalendarJob;
 use App\Mail\AppointmentCancelledMail;
 use App\Models\Appointment;
+use App\Models\BookingMessage;
+use App\Models\BookingPayment;
 use App\Models\ClientAddress;
 use App\Models\Report;
 use App\Models\Service;
 use App\Models\TeamMember;
 use App\Models\User;
-use App\Models\Wallet;
 use App\Models\WorkHour;
 use App\Notifications\AppointmentCompletedNotification;
 use App\Notifications\AppointmentUpdatedNotification;
@@ -30,9 +31,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 class AppointmentController extends Controller
 {
@@ -40,14 +42,11 @@ class AppointmentController extends Controller
 
     private const LATE_CANCELLATION_PENALTY_PERCENT = 10;
 
-    private const CHECKOUT_CACHE_PREFIX = 'booking_checkout_';
-
-    private const CHECKOUT_TTL_MINUTES = 60;
-
     public function __construct(
         private BookingAvailabilityService $availability,
         private BookingQuoteService $quotes,
         private PromoCodeService $promoCodes,
+        private BookingCheckoutService $checkouts,
     ) {}
 
     public static function changeCutoffHours(): int
@@ -118,14 +117,6 @@ class AppointmentController extends Controller
             ->with(['provider.businessProfile', 'services'])
             ->findOrFail($id);
 
-        // Safety: only allow editing future appointments and at least the cutoff window before start
-        $hoursUntilStart = Carbon::now()->diffInHours($appointment->start_time, false);
-        if ($hoursUntilStart < self::APPOINTMENT_CHANGE_CUTOFF_HOURS || $appointment->start_time->isPast()) {
-            return redirect()
-                ->route('client.bookings.show', $appointment->id)
-                ->with('error-toast', 'You can only edit this appointment up to '.self::APPOINTMENT_CHANGE_CUTOFF_HOURS.' hours before it starts.');
-        }
-
         $request->validate([
             'service_ids' => 'required|array',
             'service_ids.*' => 'exists:services,id',
@@ -138,6 +129,29 @@ class AppointmentController extends Controller
             'use_business_address' => 'nullable|boolean',
             'set_address_active' => 'nullable|boolean',
         ]);
+
+        return $this->applyUpdate($request, $appointment);
+    }
+
+    /**
+     * Changes a booking. When the new total is higher the client pays the difference first,
+     * then this runs again with that payment.
+     */
+    private function applyUpdate(Request $request, Appointment $appointment, ?BookingPayment $payment = null): Response
+    {
+        if (! in_array($appointment->status, ['pending', 'confirmed'], true)) {
+            return redirect()
+                ->route('client.bookings.show', $appointment->id)
+                ->with('error-toast', 'This booking can no longer be changed.');
+        }
+
+        // Safety: only allow editing future appointments and at least the cutoff window before start
+        $hoursUntilStart = Carbon::now()->diffInHours($appointment->start_time, false);
+        if ($hoursUntilStart < self::APPOINTMENT_CHANGE_CUTOFF_HOURS || $appointment->start_time->isPast()) {
+            return redirect()
+                ->route('client.bookings.show', $appointment->id)
+                ->with('error-toast', 'You can only edit this appointment up to '.self::APPOINTMENT_CHANGE_CUTOFF_HOURS.' hours before it starts.');
+        }
 
         $provider = $appointment->provider->load('businessProfile');
         $serviceIds = array_values($request->service_ids);
@@ -167,7 +181,8 @@ class AppointmentController extends Controller
         $services = Service::whereIn('id', $request->service_ids)->get();
 
         $originalPrice = (float) $appointment->price;
-        $totalPrice = (float) $services->sum('price');
+        // Only the services change, so any home fee or discount agreed at booking stays in the price.
+        $totalPrice = max(0, round($originalPrice + (float) $services->sum('price') - (float) $appointment->services->sum('price'), 2));
         $totalDuration = $services->sum('duration_minutes');
         $maxBuffer = ($services->max('buffer_time_minutes') ?? 0) + $providerBufferTimeMinutes;
 
@@ -184,51 +199,42 @@ class AppointmentController extends Controller
             return back()->with('error-toast', 'This time slot was just booked. Please select another time.');
         }
 
-        $clientWallet = Wallet::firstOrCreate(['user_id' => auth()->id()]);
+        $priceDifference = round($totalPrice - $originalPrice, 2);
+        $isPaidOnline = $appointment->escrow_status === 'held'
+            || ($appointment->payment_method === 'online' && $appointment->escrow_status === null && $originalPrice === 0.0);
+        $amountDue = $isPaidOnline ? max(0, $priceDifference) : 0;
+
+        if ($payment && abs((float) $payment->amount - $amountDue) >= 0.01) {
+            return back()->with('error-toast', 'The price changed while you were paying. Please try again.');
+        }
+
+        if ($amountDue > 0 && ! $payment) {
+            return $this->startCheckout($amountDue, BookingPayment::PURPOSE_UPDATE, $request->except(['_token', '_method']), $appointment);
+        }
 
         try {
             DB::beginTransaction();
 
             $changesSummary = [];
 
-            // Adjust escrow only by the difference, if payment is still held
-            if ($appointment->escrow_status === 'held' && $originalPrice !== $totalPrice) {
-                $priceDifference = $totalPrice - $originalPrice;
+            // The booking may have been cancelled while the client was paying.
+            if (Appointment::lockForUpdate()->findOrFail($appointment->id)->status === 'cancelled') {
+                DB::rollBack();
 
-                if ($priceDifference > 0) {
-                    // Client needs to pay more
-                    if (! $clientWallet->hasSufficientBalance($priceDifference)) {
-                        DB::rollBack();
+                return back()->with('error-toast', 'This booking can no longer be changed.');
+            }
 
-                        return back()
-                            ->with('error-toast', 'Insufficient wallet balance to cover the increased total. Please top up your wallet and try again.');
-                    }
-
-                    $clientWallet->holdPayment(
-                        $priceDifference,
-                        $appointment,
-                        'Additional payment held for updated appointment',
-                    );
-
-                    $appointment->escrow_amount = ((float) $appointment->escrow_amount) + $priceDifference;
-                    $appointment->save();
-                } else {
-                    // Refund the difference
-                    $refundAmount = abs($priceDifference);
-                    if ($appointment->escrow_amount >= $refundAmount) {
-                        $clientWallet->refundEscrow(
-                            $refundAmount,
-                            $appointment,
-                            'Partial refund for updated appointment (price reduction)',
-                        );
-                        $appointment->escrow_amount = ((float) $appointment->escrow_amount) - $refundAmount;
-                        $appointment->save();
-                    }
-                }
+            if ($payment) {
+                $this->checkouts->hold($payment, $appointment);
+            } elseif ($isPaidOnline && $priceDifference < 0) {
+                $this->checkouts->refundPart($appointment, abs($priceDifference), 'Partial refund for updated booking');
             }
 
             $autoConfirm = ($settings['autoConfirm'] ?? $settings['auto_confirm'] ?? false);
             if (! $inWorkHours && $allowOffHoursRequests) {
+                $autoConfirm = false;
+            }
+            if ($appointment->isAwaitingPayment()) {
                 $autoConfirm = false;
             }
             $originalAppointment = $appointment->replicate();
@@ -326,12 +332,13 @@ class AppointmentController extends Controller
             ? Appointment::find($appointment->recurrence_parent_id)
             : ($appointment->isRecurrenceParent() ? $appointment : null);
 
-        $hasFutureRecurrences = $parent && ! $parent->recurrence_stopped_at
-            ? Appointment::where('recurrence_parent_id', $parent->id)
-                ->where('start_time', '>', now())
-                ->where('status', '!=', 'cancelled')
-                ->exists()
-            : false;
+        // The next visit is only added once the last one starts, so a running series counts even with nothing booked yet.
+        $hasFutureRecurrences = $parent
+            && ! $parent->recurrence_stopped_at
+            && $parent->status !== 'cancelled'
+            && (! $parent->recurrence_end_date || $parent->recurrence_end_date->endOfDay()->isFuture())
+            && (! $parent->recurrence_count || $parent->recurrenceChildren()->count() + 1 < $parent->recurrence_count
+                || $parent->recurrenceChildren()->where('start_time', '>', now())->where('status', '!=', 'cancelled')->exists());
 
         $providerId = $appointment->provider_id;
         $settings = ProviderSettings::resolve($appointment->provider->businessProfile->settings ?? []);
@@ -366,6 +373,8 @@ class AppointmentController extends Controller
                 'popularHours' => $this->popularBookingHours($providerId),
             ],
             'openReschedule' => (bool) session('openReschedule'),
+            'hasOpenReport' => $appointment->hasOpenReport(),
+            'messages' => fn () => BookingMessage::threadFor($appointment, viewerIsClient: true),
         ]);
     }
 
@@ -403,52 +412,148 @@ class AppointmentController extends Controller
 
     /**
      * Paystack sends the client back here after a card or bank transfer payment.
-     * The money lands in their wallet first, then the booking is placed from it.
      */
-    public function checkoutCallback(Request $request)
+    public function checkoutCallback(Request $request): Response
     {
         $reference = (string) ($request->query('reference') ?? $request->query('trxref'));
-        $checkout = $reference !== '' ? cache()->get(self::CHECKOUT_CACHE_PREFIX.$reference) : null;
+        $payment = BookingPayment::where('reference', $reference)->where('user_id', auth()->id())->first();
 
-        if (! $checkout || $checkout['client_id'] !== auth()->id()) {
-            return to_route('client.bookings.index')->with('error-toast', 'This payment session has expired. If you were charged, the money is in your wallet.');
+        if (! $payment) {
+            return to_route('client.bookings.index')->with('error-toast', 'We couldn’t find that payment. If you were charged, please contact support.');
         }
 
-        $bookingPageUrl = route('marketplace.booking', ['slug' => $checkout['slug']]);
-        $checkouts = app(BookingCheckoutService::class);
+        return $this->checkouts->settleOnce($payment, fn (): Response => $this->settlePayment($payment->refresh()));
+    }
 
-        if (! $checkouts->isCredited($reference)) {
-            $verification = app(PaystackService::class)->verifyTransaction($reference);
+    /**
+     * Puts a payment towards its booking, or sends it back if the booking can't go ahead.
+     * Runs from both the browser callback and the Paystack webhook, whichever arrives first.
+     */
+    public function settlePayment(BookingPayment $payment): Response
+    {
+        if ($payment->applied_at) {
+            return $payment->purpose === BookingPayment::PURPOSE_BOOKING
+                ? to_route('client.bookings.booked', $payment->appointment_id)
+                : to_route('client.bookings.show', $payment->appointment_id);
+        }
 
-            if (! $verification['success'] || ($verification['status'] ?? null) !== 'success') {
-                return redirect($bookingPageUrl)->with('error-toast', 'Your payment didn’t go through, so nothing was booked. Please try again.');
+        if ($payment->isSettled()) {
+            return to_route('client.bookings.index')->with('error-toast', 'That booking didn’t go ahead, so your payment is being refunded.');
+        }
+
+        $returnUrl = $this->checkoutReturnUrl($payment);
+
+        if (! $payment->isPaid()) {
+            $verification = app(PaystackService::class)->verifyTransaction($payment->reference);
+            $status = $verification['status'] ?? null;
+
+            if (in_array($status, ['pending', 'ongoing', 'processing', 'queued'], true)) {
+                return to_route('client.bookings.index')->with('success-toast', 'We’re waiting for your bank to confirm the payment. Your booking will show here once it arrives.');
             }
 
-            $checkouts->creditWallet(auth()->id(), $reference, (float) $verification['amount']);
+            if (! $verification['success'] || $status !== 'success') {
+                return redirect($returnUrl)->with('error-toast', 'Your payment didn’t go through, so nothing was booked. Please try again.');
+            }
+
+            $this->checkouts->markPaid($payment, (float) $verification['amount']);
         }
 
-        cache()->forget(self::CHECKOUT_CACHE_PREFIX.$reference);
-
-        $bookingRequest = Request::create($bookingPageUrl, 'POST', [...$checkout['payload'], 'payment_option' => 'online']);
         $error = null;
+        $response = null;
 
         try {
-            $response = $this->placeBooking($bookingRequest);
+            $response = $this->applyPayment($payment);
         } catch (ValidationException $exception) {
-            $response = null;
             $error = collect($exception->errors())->flatten()->first();
+        } catch (Throwable $exception) {
+            report($exception);
         }
 
-        if ($response instanceof RedirectResponse && str_contains($response->getTargetUrl(), '/booked')) {
+        if ($response && $payment->refresh()->applied_at) {
             return $response;
         }
 
+        $this->checkouts->refundUnused($payment, 'Booking could not be completed');
         $error ??= session('error-toast') ?? session('errors')?->first() ?? 'We couldn’t place the booking.';
 
-        return redirect($bookingPageUrl)->with('error-toast', 'Your payment is safe in your wallet. '.$error);
+        return redirect($returnUrl)->with('error-toast', $error.' Your payment is being refunded.');
     }
 
-    protected function placeBooking(Request $request)
+    private function applyPayment(BookingPayment $payment): Response
+    {
+        $request = Request::create(route('appointments.store'), 'POST', $payment->payload ?? []);
+
+        if ($payment->purpose === BookingPayment::PURPOSE_BOOKING) {
+            return $this->placeBooking($request, $payment);
+        }
+
+        $appointment = Appointment::where('client_id', $payment->user_id)
+            ->with(['provider.businessProfile', 'services'])
+            ->findOrFail($payment->appointment_id);
+
+        return $payment->purpose === BookingPayment::PURPOSE_UPDATE
+            ? $this->applyUpdate($request, $appointment, $payment)
+            : $this->applyVisitPayment($appointment, $payment);
+    }
+
+    private function checkoutReturnUrl(BookingPayment $payment): string
+    {
+        if ($payment->appointment_id) {
+            return route('client.bookings.show', $payment->appointment_id);
+        }
+
+        $slug = User::with('businessProfile')->find($payment->payload['provider_id'] ?? null)?->businessProfile?->slug;
+
+        return $slug ? route('marketplace.booking', ['slug' => $slug]) : route('client.bookings.index');
+    }
+
+    /**
+     * Pay for a visit that is already reserved, such as the next one in a series.
+     */
+    public function pay(string $id): Response
+    {
+        $appointment = Appointment::where('client_id', auth()->id())->findOrFail($id);
+
+        if ($appointment->status !== 'pending' || ! $appointment->isAwaitingPayment() || $appointment->start_time->isPast()) {
+            return back()->with('error-toast', 'This booking doesn’t need a payment.');
+        }
+
+        return $this->startCheckout((float) $appointment->price, BookingPayment::PURPOSE_VISIT, appointment: $appointment);
+    }
+
+    private function applyVisitPayment(Appointment $appointment, BookingPayment $payment): Response
+    {
+        $isApplied = DB::transaction(function () use ($appointment, $payment): bool {
+            $locked = Appointment::lockForUpdate()->findOrFail($appointment->id);
+
+            if ($locked->status !== 'pending' || ! $locked->isAwaitingPayment() || abs((float) $locked->price - (float) $payment->amount) >= 0.01) {
+                return false;
+            }
+
+            $settings = ProviderSettings::resolve($appointment->provider->businessProfile->settings ?? []);
+            $autoConfirm = (bool) ($settings['autoConfirm'] ?? $settings['auto_confirm'] ?? false);
+
+            $this->checkouts->hold($payment, $locked);
+            $locked->update([
+                'status' => $autoConfirm ? 'confirmed' : 'pending',
+                'provider_approved' => $autoConfirm,
+                'provider_approved_at' => $autoConfirm ? now() : null,
+            ]);
+
+            return true;
+        });
+
+        if (! $isApplied) {
+            return back()->with('error-toast', 'This visit was cancelled, changed or already paid for.');
+        }
+
+        SyncAppointmentToGoogleCalendarJob::dispatch($appointment->id);
+        $appointment->provider->notify(new NewAppoinmentBookedNotification($appointment->refresh()));
+
+        return to_route('client.bookings.show', $appointment->id)->with('success-toast', 'Payment received. Your visit is booked.');
+    }
+
+    protected function placeBooking(Request $request, ?BookingPayment $payment = null): Response
     {
         $provider = User::with('businessProfile')->findOrFail($request->provider_id);
         $client = auth_user();
@@ -472,7 +577,7 @@ class AppointmentController extends Controller
         $teamMemberIds = collect($segmentTeamMembers)->map(fn (?TeamMember $member) => $member?->id)->values()->all();
         $sharedTeamMemberId = count(array_unique($teamMemberIds)) === 1 ? $teamMemberIds[0] : null;
 
-        $settings = ProviderSettings::resolve($provider->businessProfile->settings ?? []);
+        $settings = ProviderSettings::forBooking($provider->businessProfile->settings ?? []);
 
         if ($response = $this->validateServiceLocationForBooking($request, $settings)) {
             return $response;
@@ -491,10 +596,13 @@ class AppointmentController extends Controller
 
         $paymentOption = $request->input('payment_option');
         if (! $paymentOption) {
-            $paymentOption = $acceptOnlinePayment ? 'online' : 'offline';
+            $paymentOption = $payment || $acceptOnlinePayment ? 'online' : 'offline';
+        }
+        if ($paymentOption === 'card') {
+            $paymentOption = 'online';
         }
 
-        if (in_array($paymentOption, ['online', 'card'], true) && ! $acceptOnlinePayment) {
+        if ($paymentOption === 'online' && ! $acceptOnlinePayment) {
             return back()->withErrors([
                 'payment_option' => 'This provider is not accepting online payment for bookings right now.',
             ]);
@@ -599,20 +707,12 @@ class AppointmentController extends Controller
             return back()->with('error-toast', 'This time slot was just booked. Please select another time.');
         }
 
-        if ($paymentOption === 'card') {
-            return $this->startCardCheckout($request, $client, $provider, $totalPrice);
+        if ($payment && abs((float) $payment->amount - $totalPrice) >= 0.01) {
+            return back()->with('error-toast', 'The price changed while you were paying. Please book again.');
         }
 
-        $clientWallet = null;
-        if ($paymentOption === 'online') {
-            $clientWallet = Wallet::firstOrCreate(['user_id' => auth()->id()]);
-
-            if (! $clientWallet->hasSufficientBalance($totalPrice)) {
-                return redirect()->route('marketplace.booking', ['slug' => $provider->businessProfile->slug])
-                    ->with('error-toast', 'Insufficient wallet balance. Please top up your wallet with at least ₦'.number_format($totalPrice, 2).' to book this appointment.')
-                    ->with('insufficient_balance', true)
-                    ->with('required_amount', $totalPrice);
-            }
+        if ($paymentOption === 'online' && $totalPrice > 0 && ! $payment) {
+            return $this->startCheckout($totalPrice, BookingPayment::PURPOSE_BOOKING, $request->except(['payment_option', '_token']));
         }
 
         try {
@@ -676,14 +776,11 @@ class AppointmentController extends Controller
                 ? 'Recurring appointment booked successfully! Future appointments will be created automatically.'
                 : 'Appointment booked successfully!';
 
-            if ($paymentOption === 'online') {
-                $escrowTransaction = $clientWallet->holdPayment($totalPrice, $appointment, 'Payment held for appointment booking (pending dual approval)');
-                $appointment->update([
-                    'escrow_amount' => $totalPrice,
-                    'escrow_status' => 'held',
-                    'escrow_transaction_id' => $escrowTransaction->id,
-                ]);
-            } else {
+            if ($payment) {
+                $this->checkouts->hold($payment, $appointment);
+            }
+
+            if ($paymentOption === 'offline') {
                 $message = $request->recurrence_pattern
                     ? 'Recurring booking request submitted successfully. Future appointments will stay pending until reviewed.'
                     : 'Booking request submitted successfully. The provider will review it before confirming.';
@@ -706,10 +803,9 @@ class AppointmentController extends Controller
             Log::error('Appointment booking failed', ['error' => $e->getMessage(), 'trace' => $e->getTraceAsString()]);
 
             $userMessage = match (true) {
-                str_contains($e->getMessage(), 'Insufficient balance') => 'Your wallet balance is too low to complete this booking. Please top up your wallet and try again.',
                 str_contains($e->getMessage(), 'integrity constraint') => 'This time slot may have just been booked by someone else. Please select a different slot and try again.',
                 str_contains($e->getMessage(), 'Connection') => 'We could not process your booking right now due to a connection issue. Please try again in a moment.',
-                default => 'We could not complete your booking. Please check your wallet balance, ensure you have selected a valid time slot, and try again. If the problem persists, contact support.',
+                default => 'We could not complete your booking. Please choose another time and try again. If the problem persists, contact support.',
             };
 
             $redirectParams = ['slug' => $provider->businessProfile->slug];
@@ -786,8 +882,10 @@ class AppointmentController extends Controller
             Mail::to($appointment->provider->email)->queue(new AppointmentCancelledMail($appointment, 'client'));
 
             $message = $isLateCancellation && $appointment->escrow_status === 'forfeited'
-                ? 'Appointment cancelled. Because you cancelled less than '.self::APPOINTMENT_CHANGE_CUTOFF_HOURS.' hours before the appointment, a '.self::LATE_CANCELLATION_PENALTY_PERCENT.'% late cancellation fee was applied. The remainder has been refunded to your wallet.'
-                : 'Appointment cancelled successfully. Your refund has been processed.';
+                ? 'Appointment cancelled. Because you cancelled less than '.self::APPOINTMENT_CHANGE_CUTOFF_HOURS.' hours before the appointment, a '.self::LATE_CANCELLATION_PENALTY_PERCENT.'% late cancellation fee was applied. The rest is being refunded to the way you paid.'
+                : ($appointment->escrow_status === 'refunded'
+                    ? 'Appointment cancelled. Your refund is on its way back to the way you paid.'
+                    : 'Appointment cancelled successfully.');
 
             return back()->with('success-toast', $message);
         } catch (\Exception $e) {
@@ -889,10 +987,6 @@ class AppointmentController extends Controller
             ->where('status', '!=', 'cancelled')
             ->get();
 
-        if ($futureChildren->isEmpty()) {
-            return back()->with('success-toast', 'No future appointments to cancel in this series.');
-        }
-
         try {
             DB::beginTransaction();
 
@@ -908,7 +1002,7 @@ class AppointmentController extends Controller
                 DeleteGoogleCalendarEventJob::dispatch($child->id);
             }
 
-            return back()->with('success-toast', 'Remaining recurring appointments have been cancelled. You will receive a refund for each.');
+            return back()->with('success-toast', 'This series has been stopped. Any upcoming visits you paid for will be refunded.');
         } catch (\Exception $e) {
             DB::rollBack();
 
@@ -923,32 +1017,11 @@ class AppointmentController extends Controller
     {
         $appointment->update(['status' => 'cancelled', 'cancelled_by' => 'client']);
 
-        // Handle payment refund/penalty
-        // Only process if payment is held in escrow
-        if ($appointment->escrow_status === 'held' && $appointment->escrow_amount > 0) {
-            $clientWallet = Wallet::firstOrCreate(['user_id' => auth()->id()]);
-
-            // System policy: 10% forfeited if cancelled within the cutoff window
-            $cancellationPenaltyPercent = self::LATE_CANCELLATION_PENALTY_PERCENT;
-
-            if ($isLateCancellation && $cancellationPenaltyPercent > 0) {
-                // Apply penalty: forfeit percentage to provider, refund rest
-                $penaltyAmount = ($appointment->escrow_amount * $cancellationPenaltyPercent) / 100;
-                $refundAmount = $appointment->escrow_amount - $penaltyAmount;
-
-                if ($penaltyAmount > 0) {
-                    $clientWallet->forfeitEscrow($penaltyAmount, $appointment, 'Late cancellation penalty');
-                }
-                if ($refundAmount > 0) {
-                    $clientWallet->refundEscrow($refundAmount, $appointment, 'Partial refund after late cancellation');
-                }
-                $appointment->update(['escrow_status' => 'forfeited']);
-            } else {
-                // Full refund for early cancellation
-                $clientWallet->refundEscrow($appointment->escrow_amount, $appointment, 'Full refund for cancelled appointment');
-                $appointment->update(['escrow_status' => 'refunded']);
-            }
-        }
+        $this->checkouts->refundHeld(
+            $appointment,
+            $isLateCancellation ? 'Partial refund after late cancellation' : 'Full refund for cancelled booking',
+            $isLateCancellation ? self::LATE_CANCELLATION_PENALTY_PERCENT : 0,
+        );
     }
 
     public function complete(Request $request, $id)
@@ -960,6 +1033,10 @@ class AppointmentController extends Controller
         // Safety check: only allow completion after the appointment has ended
         if ($appointment->end_time && $appointment->end_time->isFuture()) {
             return back()->with('error-toast', 'You can only mark an appointment as completed after it has ended.');
+        }
+
+        if ($appointment->hasOpenReport()) {
+            return back()->with('error-toast', 'This booking has been reported. Our team will settle it and let you know.');
         }
 
         try {
@@ -977,19 +1054,7 @@ class AppointmentController extends Controller
             $appointment->refresh();
 
             // New rule: when client marks as completed, release funds immediately
-            if ($appointment->escrow_status === 'held' && $appointment->escrow_amount > 0) {
-                $clientWallet = Wallet::firstOrCreate(['user_id' => $user->id]);
-                $clientWallet->releaseHeldPayment(
-                    $appointment->escrow_amount,
-                    $appointment,
-                    'Payment released after client completion'
-                );
-
-                $appointment->update([
-                    'escrow_status' => 'released',
-                    'payment_released_at' => now(),
-                ]);
-            }
+            $this->checkouts->release($appointment, 'Payment released after client completion');
 
             // Mark appointment as completed for the client
             $appointment->update(['status' => 'completed']);
@@ -1007,7 +1072,9 @@ class AppointmentController extends Controller
 
             $appointment->client->notify(new AppointmentCompletedNotification($appointment));
 
-            return back()->with('success-toast', 'Appointment completed and payment released to provider.');
+            return back()->with('success-toast', $appointment->escrow_status === 'released'
+                ? 'Appointment completed and payment released to provider.'
+                : 'Appointment completed.');
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Failed to complete appointment', ['error' => $e->getMessage()]);
@@ -1048,8 +1115,6 @@ class AppointmentController extends Controller
             $serviceTeamMembers[$service->id] = $proId ? (string) $proId : '';
         }
 
-        $wallet = Wallet::firstOrCreate(['user_id' => auth()->id()]);
-
         $services = $provider->services()
             ->where('status', 'active')
             ->with('serviceCategory')
@@ -1087,7 +1152,6 @@ class AppointmentController extends Controller
                 'categoryId' => $service->service_category_id,
                 'categoryName' => $service->serviceCategory?->name,
             ])->values(),
-            'walletBalance' => (float) $wallet->balance,
             'teamMembers' => $this->eligibleTeamMembersForProvider($provider),
             'policy' => [
                 'changeCutoffHours' => self::APPOINTMENT_CHANGE_CUTOFF_HOURS,
@@ -1111,7 +1175,9 @@ class AppointmentController extends Controller
             'description' => $request->description,
         ]);
 
-        return back()->with('success-toast', 'Issue reported successfully. Our team will look into it.');
+        return back()->with('success-toast', $appointment->escrow_status === 'held'
+            ? 'Thanks for telling us. We’re holding your payment while our team looks into it.'
+            : 'Issue reported successfully. Our team will look into it.');
     }
 
     public function availableSlots(Request $request)
@@ -1160,37 +1226,23 @@ class AppointmentController extends Controller
     }
 
     /**
-     * Holds the booking details, then sends the client to Paystack to pay by card or bank transfer.
+     * Keeps the booking details with the payment, then sends the client to Paystack to pay by card or bank transfer.
+     *
+     * @param  array<string, mixed>  $payload
      */
-    private function startCardCheckout(Request $request, User $client, User $provider, float $amount)
+    private function startCheckout(float $amount, string $purpose, array $payload = [], ?Appointment $appointment = null): Response
     {
-        $reference = 'BKG_'.Str::ulid();
-
-        cache()->put(self::CHECKOUT_CACHE_PREFIX.$reference, [
-            'client_id' => $client->id,
-            'slug' => $provider->businessProfile->slug,
-            'payload' => $request->except(['payment_option']),
-        ], now()->addMinutes(self::CHECKOUT_TTL_MINUTES));
-
-        $payment = app(PaystackService::class)->initializeTransaction([
-            'email' => $client->email,
-            'amount' => $amount,
-            'reference' => $reference,
-            'callback_url' => route('appointments.checkout.callback'),
-            'metadata' => [
-                'type' => BookingCheckoutService::METADATA_TYPE,
-                'user_id' => $client->id,
-                'provider_id' => $provider->id,
-            ],
-        ]);
-
-        if (! $payment['success']) {
-            cache()->forget(self::CHECKOUT_CACHE_PREFIX.$reference);
-
-            return back()->with('error-toast', 'We couldn’t start the card payment. Please try again or pay from your wallet.');
+        if (! config('features.online_payments')) {
+            return back()->with('error-toast', 'Online payment isn’t available right now. Please pay at the visit.');
         }
 
-        return Inertia::location($payment['data']['authorization_url']);
+        $paymentUrl = $this->checkouts->start(auth()->user(), $amount, $purpose, $payload, $appointment);
+
+        if (! $paymentUrl) {
+            return back()->with('error-toast', 'We couldn’t open the payment page. Please try again in a moment.');
+        }
+
+        return Inertia::location($paymentUrl);
     }
 
     private function isWithinProviderWorkHours(string $providerId, Carbon $startTime, Carbon $endTime): bool

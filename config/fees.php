@@ -12,5 +12,7 @@ return [
     */
 
     'booking_fee_percent' => (float) env('PLATFORM_BOOKING_FEE_PERCENT', 10),
-];
 
+    // How long after a visit the client has to confirm or report it before the provider is paid.
+    'payout_hold_hours' => (int) env('PLATFORM_PAYOUT_HOLD_HOURS', 24),
+];

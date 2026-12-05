@@ -75,10 +75,10 @@ export function SiteFooter() {
                     <div className="flex flex-[0_1_340px] flex-col gap-2.5 border-white/20 sm:border-l sm:pl-10">
                         <span className="text-sm font-bold text-lime">For business</span>
                         <span className="text-xl leading-snug font-bold text-white">
-                            Run a salon, studio or service? Get booked, get paid upfront.
+                            Run a salon, studio or service? Get booked without the DMs.
                         </span>
                         <span className="text-[15px] leading-relaxed text-[#C9E2D3]">
-                            Calendar, wallet payouts and reviews in one dashboard.
+                            Calendar, team and reviews in one dashboard.
                         </span>
                     </div>
                 </div>

@@ -139,10 +139,10 @@ Route::middleware(['auth', 'verified', 'provider.setup'])->group(function () {
             Route::prefix('team')->name('team.')->group(function () {
                 Route::get('/', [\App\Http\Controllers\Provider\Team\TeamMemberController::class, 'index'])->name('index');
                 Route::get('/create', [\App\Http\Controllers\Provider\Team\TeamMemberController::class, 'create'])->name('create');
-                Route::post('/', [\App\Http\Controllers\Provider\Team\TeamMemberController::class, 'store'])->name('store');
-                Route::post('/invite', [\App\Http\Controllers\Provider\Team\TeamMemberController::class, 'inviteUser'])->name('invite');
-                Route::put('/{id}', [\App\Http\Controllers\Provider\Team\TeamMemberController::class, 'update'])->name('update');
-                Route::delete('/{id}', [\App\Http\Controllers\Provider\Team\TeamMemberController::class, 'destroy'])->name('destroy');
+                Route::post('/', [\App\Http\Controllers\Provider\Team\TeamMemberController::class, 'store'])->middleware('provider.owner')->name('store');
+                Route::post('/invite', [\App\Http\Controllers\Provider\Team\TeamMemberController::class, 'inviteUser'])->middleware('provider.owner')->name('invite');
+                Route::put('/{id}', [\App\Http\Controllers\Provider\Team\TeamMemberController::class, 'update'])->middleware('provider.owner')->name('update');
+                Route::delete('/{id}', [\App\Http\Controllers\Provider\Team\TeamMemberController::class, 'destroy'])->middleware('provider.owner')->name('destroy');
                 Route::get('/members/list', [\App\Http\Controllers\Provider\Team\TeamMemberController::class, 'getTeamMembers'])->name('members.list');
             });
         });
@@ -168,6 +168,7 @@ Route::middleware(['auth', 'verified', 'provider.setup'])->group(function () {
         Route::get('/checkout/callback', [\App\Http\Controllers\Client\AppointmentController::class, 'checkoutCallback'])->name('checkout.callback');
         Route::put('/{id}', [\App\Http\Controllers\Client\AppointmentController::class, 'update'])->name('update');
         Route::post('/{id}/cancel-remaining-recurrences', [\App\Http\Controllers\Client\AppointmentController::class, 'cancelRemainingRecurrences'])->name('cancel-remaining');
+        Route::post('/{id}/pay', [\App\Http\Controllers\Client\AppointmentController::class, 'pay'])->name('pay');
         Route::post('/{id}/cancel', [\App\Http\Controllers\Client\AppointmentController::class, 'cancel'])->name('cancel');
         Route::post('/{id}/complete', [\App\Http\Controllers\Client\AppointmentController::class, 'complete'])->name('complete');
         Route::get('/{id}/edit', [\App\Http\Controllers\Client\AppointmentController::class, 'edit'])->name('edit');
@@ -182,6 +183,11 @@ Route::middleware(['auth', 'verified', 'provider.setup'])->group(function () {
         Route::get('/{id}/booked', [\App\Http\Controllers\Client\BookingConfirmationController::class, 'show'])->name('booked');
         Route::get('/{id}/calendar.ics', [\App\Http\Controllers\Client\BookingConfirmationController::class, 'calendar'])->name('calendar');
     });
+
+    // Chat between the client and the business on a booking
+    Route::post('/bookings/{appointment}/messages', [\App\Http\Controllers\BookingMessageController::class, 'store'])
+        ->middleware('throttle:20,1')
+        ->name('bookings.messages.store');
 
     // Web Push: store/remove browser push subscription
     Route::prefix('push-subscription')->name('push-subscription.')->group(function () {
@@ -199,8 +205,6 @@ Route::middleware(['auth', 'verified', 'provider.setup'])->group(function () {
     // Client Wallet
     Route::prefix('wallet')->name('wallet.')->group(function () {
         Route::get('/', [\App\Http\Controllers\Client\WalletController::class, 'index'])->name('index');
-        Route::post('/top-up/initialize', [\App\Http\Controllers\Client\WalletController::class, 'initializeTopUp'])->name('top-up.initialize');
-        Route::post('/top-up/verify', [\App\Http\Controllers\Client\WalletController::class, 'verifyTopUp'])->name('top-up.verify');
         Route::get('/payengine/setup', [\App\Http\Controllers\Client\PayEngineWalletController::class, 'edit'])->name('payengine.setup');
         Route::post('/payengine/setup', [\App\Http\Controllers\Client\PayEngineWalletController::class, 'store'])->middleware('throttle:5,1')->name('payengine.setup.store');
         // Client withdrawal routes - use different paths to avoid collision with provider routes
@@ -209,7 +213,7 @@ Route::middleware(['auth', 'verified', 'provider.setup'])->group(function () {
     });
 
     // Provider Withdrawals
-    Route::middleware('provider')->group(function () {
+    Route::middleware(['provider', 'provider.owner'])->group(function () {
         Route::prefix('wallet/withdraw')->name('wallet.withdraw.')->group(function () {
             Route::get('/', [\App\Http\Controllers\Provider\WithdrawalController::class, 'index'])->name('index');
             Route::post('/recipient', [\App\Http\Controllers\Provider\WithdrawalController::class, 'createRecipient'])->name('recipient');
@@ -217,18 +221,19 @@ Route::middleware(['auth', 'verified', 'provider.setup'])->group(function () {
         });
     });
 
-    // Job Broadcasting (Client)
-    Route::prefix('jobs')->name('jobs.')->group(function () {
-        Route::get('/', [\App\Http\Controllers\JobPostController::class, 'clientIndex'])->name('index');
-        Route::get('/post', [\App\Http\Controllers\JobPostController::class, 'create'])->name('post');
-        Route::post('/', [\App\Http\Controllers\JobPostController::class, 'store'])->name('store');
-        Route::post('/bids/{bid}/accept', [\App\Http\Controllers\JobBidController::class, 'accept'])->name('bids.accept');
-    });
+    // Job board: parked for a later release. To bring it back, uncomment these routes, remove the
+    // `pages/*/jobs` exclusions in resources/js/app.tsx and ssr.tsx, and set FEATURE_JOB_BOARD=true.
+    // Route::prefix('jobs')->name('jobs.')->group(function () {
+    //     Route::get('/', [\App\Http\Controllers\JobPostController::class, 'clientIndex'])->name('index');
+    //     Route::get('/post', [\App\Http\Controllers\JobPostController::class, 'create'])->name('post');
+    //     Route::post('/', [\App\Http\Controllers\JobPostController::class, 'store'])->name('store');
+    //     Route::post('/bids/{bid}/accept', [\App\Http\Controllers\JobBidController::class, 'accept'])->name('bids.accept');
+    // });
 
-    // Job Broadcasting (Provider)
     Route::middleware('provider')->group(function () {
-        Route::get('/job-board', [\App\Http\Controllers\JobPostController::class, 'providerBoard'])->name('jobs.board');
-        Route::post('/jobs/{jobPost}/bid', [\App\Http\Controllers\JobBidController::class, 'store'])->name('jobs.bid');
+        // Job board (provider side), parked with the routes above
+        // Route::get('/job-board', [\App\Http\Controllers\JobPostController::class, 'providerBoard'])->name('jobs.board');
+        // Route::post('/jobs/{jobPost}/bid', [\App\Http\Controllers\JobBidController::class, 'store'])->name('jobs.bid');
 
         // Provider Verification
         Route::post('/verification/submit', [\App\Http\Controllers\Provider\VerificationController::class, 'store'])->name('verification.submit');

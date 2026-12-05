@@ -46,11 +46,11 @@ class AwaitingClientConfirmation extends Notification implements ShouldQueue
             ->pluck('name')
             ->join(', ');
 
-        $providerName = $this->appointment->provider->businessProfile->name ?? 'Your provider';
+        $providerName = $this->appointment->provider->businessProfile->business_name ?? 'Your provider';
 
         return [
             'title' => 'Confirm your appointment is complete',
-            'message' => "{$providerName} has marked your {$serviceNames} appointment as completed. Tap to confirm and release payment.",
+            'message' => "{$providerName} has marked your {$serviceNames} appointment as completed. Tap to confirm".($this->appointment->escrow_status === 'held' ? ' and release payment.' : '.'),
             'action_url' => '/my-bookings/'.$this->appointment->id,
             'type' => 'awaiting_client_confirmation',
         ];

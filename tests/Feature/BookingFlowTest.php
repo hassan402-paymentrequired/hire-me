@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Appointment;
+use App\Models\BookingPayment;
 use App\Models\BookingWaitlistEntry;
 use App\Models\BusinessProfile;
 use App\Models\ClientAddress;
@@ -18,6 +19,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
@@ -31,6 +33,29 @@ beforeEach(function () {
         'booking.recurring_discount_percent' => 10,
     ]);
 });
+
+/**
+ * Books the way a client does: submit the booking, pay on Paystack, then come back.
+ */
+function bookAndPay(User $client, array $payload): TestResponse
+{
+    Http::fake([
+        'api.paystack.co/transaction/initialize' => Http::response(['status' => true, 'data' => ['authorization_url' => 'https://checkout.paystack.com/abc', 'access_code' => 'abc']]),
+        'api.paystack.co/transaction/verify/*' => fn ($request) => Http::response(['status' => true, 'data' => [
+            'status' => 'success',
+            'amount' => BookingPayment::where('reference', basename($request->url()))->value('amount') * 100,
+            'reference' => basename($request->url()),
+            'gateway_response' => 'Approved',
+        ]]),
+    ]);
+
+    $response = test()->actingAs($client)->post(route('appointments.store'), $payload);
+    $payment = BookingPayment::where('user_id', $client->id)->where('status', 'pending')->latest('id')->first();
+
+    return $payment
+        ? test()->actingAs($client)->get(route('appointments.checkout.callback', ['reference' => $payment->reference]))
+        : $response;
+}
 
 /**
  * @return array{provider: User, profile: BusinessProfile, silk: Service, gel: Service, amara: TeamMember, kemi: TeamMember}
@@ -109,7 +134,7 @@ it('when each service gets its own professional then both are stored on the book
     $setup = bookingFlowProvider();
     $client = bookingFlowClient();
 
-    $response = $this->actingAs($client)->post(route('appointments.store'), [
+    $response = bookAndPay($client, [
         'provider_id' => $setup['provider']->id,
         'service_ids' => [$setup['silk']->id, $setup['gel']->id],
         'service_team_members' => [$setup['silk']->id => $setup['amara']->id, $setup['gel']->id => $setup['kemi']->id],
@@ -132,7 +157,7 @@ it('when each service gets its own professional then both are stored on the book
 it('when every service has the same professional then the booking is assigned to them', function () {
     $setup = bookingFlowProvider();
 
-    $this->actingAs(bookingFlowClient())->post(route('appointments.store'), [
+    bookAndPay(bookingFlowClient(), [
         'provider_id' => $setup['provider']->id,
         'service_ids' => [$setup['silk']->id, $setup['gel']->id],
         'service_team_members' => [$setup['silk']->id => $setup['amara']->id, $setup['gel']->id => $setup['amara']->id],
@@ -152,13 +177,11 @@ it('when the chosen professional is already busy then the booking is refused but
         'start_time' => '2026-11-24T10:30:00',
     ];
 
-    $this->actingAs($client)
-        ->post(route('appointments.store'), [...$payload, 'service_team_members' => [$setup['silk']->id => $setup['amara']->id]])
+    bookAndPay($client, [...$payload, 'service_team_members' => [$setup['silk']->id => $setup['amara']->id]])
         ->assertSessionHas('error-toast', 'This time slot was just booked. Please select another time.');
     expect(Appointment::where('client_id', $client->id)->count())->toBe(0);
 
-    $this->actingAs($client)
-        ->post(route('appointments.store'), [...$payload, 'service_team_members' => [$setup['silk']->id => $setup['kemi']->id]])
+    bookAndPay($client, [...$payload, 'service_team_members' => [$setup['silk']->id => $setup['kemi']->id]])
         ->assertSessionHasNoErrors();
     expect(Appointment::where('client_id', $client->id)->sole()->team_member_id)->toBe($setup['kemi']->id);
 });
@@ -247,7 +270,7 @@ it('when the client picks home service then the provider home fee is added to th
     $client = bookingFlowClient();
     $address = ClientAddress::create(['user_id' => $client->id, 'label' => 'Home', 'address' => '14 Admiralty Way']);
 
-    $this->actingAs($client)->post(route('appointments.store'), [
+    bookAndPay($client, [
         'provider_id' => $setup['provider']->id,
         'service_ids' => [$setup['silk']->id],
         'client_address_id' => $address->id,
@@ -263,7 +286,7 @@ it('when the client picks home service then the provider home fee is added to th
 it('when the client comes to the studio then no home fee is charged', function () {
     $setup = bookingFlowProvider();
 
-    $this->actingAs(bookingFlowClient())->post(route('appointments.store'), [
+    bookAndPay(bookingFlowClient(), [
         'provider_id' => $setup['provider']->id,
         'service_ids' => [$setup['silk']->id],
         'start_time' => '2026-11-24T11:30:00',
@@ -277,7 +300,7 @@ it('when a valid promo code is used then the discount is applied and the use is 
     $setup = bookingFlowProvider();
     $promo = PromoCode::factory()->create(['provider_id' => $setup['provider']->id, 'code' => 'GLOW10', 'discount_value' => 10]);
 
-    $this->actingAs(bookingFlowClient())->post(route('appointments.store'), [
+    bookAndPay(bookingFlowClient(), [
         'provider_id' => $setup['provider']->id,
         'service_ids' => [$setup['silk']->id],
         'start_time' => '2026-11-24T11:30:00',
@@ -314,7 +337,7 @@ it('when a fixed promo code is worth more than the booking then the price never 
     $setup = bookingFlowProvider();
     PromoCode::factory()->fixed(100000)->create(['provider_id' => $setup['provider']->id, 'code' => 'FREE']);
 
-    $this->actingAs(bookingFlowClient())->post(route('appointments.store'), [
+    bookAndPay(bookingFlowClient(), [
         'provider_id' => $setup['provider']->id,
         'service_ids' => [$setup['gel']->id],
         'start_time' => '2026-11-24T11:30:00',
@@ -357,7 +380,7 @@ it('when the client pays by card then they are sent to Paystack and nothing is b
     expect(Appointment::count())->toBe(0);
 });
 
-it('when Paystack confirms the card payment then the wallet is credited once and the booking is placed', function () {
+it('when Paystack confirms the card payment then the booking is placed and paid for once', function () {
     $setup = bookingFlowProvider();
     $client = bookingFlowClient(0);
     Http::fake([
@@ -386,7 +409,7 @@ it('when Paystack confirms the card payment then the wallet is credited once and
         ->and(WalletTransaction::where('reference', $reference)->where('type', 'deposit')->count())->toBe(1);
 
     $this->actingAs($client)->get(route('appointments.checkout.callback', ['reference' => $reference]))
-        ->assertRedirect(route('client.bookings.index'));
+        ->assertRedirect(route('client.bookings.booked', $appointment->id));
     expect(Appointment::count())->toBe(1)
         ->and(WalletTransaction::where('reference', $reference)->where('type', 'deposit')->count())->toBe(1);
 });
@@ -488,7 +511,7 @@ it('when the booking page loads then it carries the redesign data', function () 
 it('when the client opens their confirmation then it shows the reference, services and who does each', function () {
     $setup = bookingFlowProvider();
     $client = bookingFlowClient();
-    $this->actingAs($client)->post(route('appointments.store'), [
+    bookAndPay($client, [
         'provider_id' => $setup['provider']->id,
         'service_ids' => [$setup['silk']->id, $setup['gel']->id],
         'service_team_members' => [$setup['silk']->id => $setup['amara']->id, $setup['gel']->id => $setup['kemi']->id],
@@ -547,14 +570,13 @@ it('when the client starts a recurring series then the first visit is full price
     $setup = bookingFlowProvider();
     $client = bookingFlowClient();
 
-    $this->actingAs($client)
-        ->post(route('appointments.store'), [
-            'provider_id' => $setup['provider']->id,
-            'service_ids' => [$setup['silk']->id],
-            'start_time' => '2026-11-24T11:30:00',
-            'payment_option' => 'online',
-            'recurrence_pattern' => 'weekly',
-        ])
+    bookAndPay($client, [
+        'provider_id' => $setup['provider']->id,
+        'service_ids' => [$setup['silk']->id],
+        'start_time' => '2026-11-24T11:30:00',
+        'payment_option' => 'online',
+        'recurrence_pattern' => 'weekly',
+    ])
         ->assertRedirect();
 
     $appointment = Appointment::sole();
@@ -579,7 +601,7 @@ it('when the client hits the reschedule link then they land on booking details r
     $setup = bookingFlowProvider();
     $client = bookingFlowClient();
 
-    $this->actingAs($client)->post(route('appointments.store'), [
+    bookAndPay($client, [
         'provider_id' => $setup['provider']->id,
         'service_ids' => [$setup['silk']->id],
         'start_time' => '2026-11-25T11:30:00',
@@ -598,7 +620,7 @@ it('when the client reschedules then only the appointment time changes', functio
     $setup = bookingFlowProvider();
     $client = bookingFlowClient();
 
-    $this->actingAs($client)->post(route('appointments.store'), [
+    bookAndPay($client, [
         'provider_id' => $setup['provider']->id,
         'service_ids' => [$setup['silk']->id],
         'start_time' => '2026-11-25T11:30:00',
@@ -628,7 +650,7 @@ it('when the client edits services without changing the time then the booking up
     $setup = bookingFlowProvider();
     $client = bookingFlowClient();
 
-    $this->actingAs($client)->post(route('appointments.store'), [
+    bookAndPay($client, [
         'provider_id' => $setup['provider']->id,
         'service_ids' => [$setup['silk']->id],
         'start_time' => '2026-11-25T11:30:00',
@@ -648,6 +670,11 @@ it('when the client edits services without changing the time then the booking up
                 $setup['gel']->id => $setup['kemi']->id,
             ],
         ])
+        ->assertRedirect('https://checkout.paystack.com/abc');
+
+    $payment = BookingPayment::where('purpose', 'update')->sole();
+    $this->actingAs($client)
+        ->get(route('appointments.checkout.callback', ['reference' => $payment->reference]))
         ->assertRedirect(route('client.bookings.show', $appointment->id));
 
     $appointment->refresh();
@@ -663,7 +690,7 @@ it('when the client opens the edit screen then it uses the redesigned booking fo
     $setup = bookingFlowProvider();
     $client = bookingFlowClient();
 
-    $this->actingAs($client)->post(route('appointments.store'), [
+    bookAndPay($client, [
         'provider_id' => $setup['provider']->id,
         'service_ids' => [$setup['silk']->id],
         'start_time' => '2026-11-25T11:30:00',
@@ -684,7 +711,7 @@ it('when the client opens booking details then reschedule slot data is available
     $setup = bookingFlowProvider();
     $client = bookingFlowClient();
 
-    $this->actingAs($client)->post(route('appointments.store'), [
+    bookAndPay($client, [
         'provider_id' => $setup['provider']->id,
         'service_ids' => [$setup['silk']->id],
         'start_time' => '2026-11-25T11:30:00',

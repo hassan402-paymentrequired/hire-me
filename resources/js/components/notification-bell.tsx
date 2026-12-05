@@ -86,7 +86,7 @@ function notificationKind(type: string): {
         return { icon: Check, className: 'bg-lime text-forest' };
     if (/Completed|Awaiting/i.test(type))
         return { icon: Star, className: 'bg-[#FFF4D6] text-[#7A5200]' };
-    if (/Balance|Refund|Wallet/i.test(type))
+    if (/Balance|Payment|Refund|Wallet/i.test(type))
         return { icon: Wallet, className: 'bg-mint text-leaf' };
     if (/Recurring|Updated|Urgent|Delayed/i.test(type))
         return { icon: Clock, className: 'bg-mint text-forest' };

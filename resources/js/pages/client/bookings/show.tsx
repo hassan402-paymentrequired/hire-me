@@ -1,3 +1,4 @@
+import { BookingChat, type BookingMessage } from '@/components/booking-chat';
 import BrandMark from '@/components/brand-mark';
 import { ReviewSection } from '@/components/reviews/review-section';
 import { formatNaira } from '@/components/site/provider-card';
@@ -7,7 +8,7 @@ import { cn, formatStatus } from '@/lib/utils';
 import client from '@/routes/client';
 import { booking as bookProvider } from '@/routes/marketplace';
 import { show as providerShow } from '@/routes/provider';
-import wallet from '@/routes/wallet';
+import appointments from '@/routes/appointments';
 import { RescheduleDialog } from '@/pages/client/bookings/components/reschedule-dialog';
 import type { ProviderSettings, ServiceTeamMembers } from '@/pages/marketplace/booking/types';
 import { Head, Link, router, useForm } from '@inertiajs/react';
@@ -71,6 +72,8 @@ interface Props {
     policy: { changeCutoffHours: number; latePenaltyPercent: number };
     rescheduleOptions: RescheduleOptions;
     openReschedule?: boolean;
+    hasOpenReport: boolean;
+    messages: BookingMessage[];
 }
 
 const REPORT_REASONS = [
@@ -106,6 +109,8 @@ export default function BookingDetails({
     policy,
     rescheduleOptions,
     openReschedule = false,
+    hasOpenReport,
+    messages,
 }: Props) {
     const [now] = useState(() => Date.now());
     const [copied, setCopied] = useState(false);
@@ -136,10 +141,15 @@ export default function BookingDetails({
     const canCancel = isActive && !hasStarted;
     const canReschedule = ['pending', 'confirmed'].includes(booking.status) && isFreeToChange;
     const canEdit = canReschedule;
-    const canMarkComplete = ['confirmed', 'pending_completion'].includes(booking.status) && end.getTime() < now;
+    const isPaidOnline = booking.escrow_status === 'held';
+    const hasLateFee = isPaidOnline && !isFreeToChange;
+    const canMarkComplete = !hasOpenReport && ['confirmed', 'pending_completion'].includes(booking.status) && end.getTime() < now;
     const daysAway = Math.ceil((start.getTime() - now) / (24 * HOUR));
-    const total = services.reduce((sum, service) => sum + Number(service.price), 0) || Number(booking.price);
-    const held = Number(booking.escrow_amount ?? 0);
+    const subtotal = services.reduce((sum, service) => sum + Number(service.price), 0);
+    const total = Number(booking.price);
+    const paid = Number(booking.escrow_amount ?? 0);
+    const awaitingPayment = booking.status === 'pending' && booking.escrow_status === 'pending' && !hasStarted;
+    const [openingPayment, setOpeningPayment] = useState(false);
     const reviews = Array.isArray(booking.review) ? booking.review : booking.review ? [booking.review] : [];
 
     const steps = [
@@ -153,11 +163,15 @@ export default function BookingDetails({
     const progress = isCompleted ? 100 : isCancelled ? 66 : booking.status === 'pending_completion' ? 82 : booking.status === 'confirmed' ? 58 : 25;
 
     const next = isCancelled
-        ? { label: 'Cancelled', text: booking.payment_method === 'online' ? 'Any refund due is back in your wallet. Book a new time whenever you like.' : 'This booking won’t go ahead. Book a new time whenever you like.' }
+        ? { label: 'Cancelled', text: ['refunded', 'forfeited'].includes(booking.escrow_status ?? '') ? 'Your refund is on its way back to the way you paid. Banks can take up to 10 working days. Book a new time whenever you like.' : 'This booking won’t go ahead. Book a new time whenever you like.' }
         : isCompleted
           ? { label: 'All done', text: reviews.length ? 'Thanks for your review. Ready for the next one?' : `How was it? A quick review helps others find ${business.business_name}.` }
+          : hasOpenReport
+            ? { label: 'Under review', text: isPaidOnline ? 'We’re looking into your report and holding your payment until it’s settled.' : 'We’re looking into your report and will let you know what we decide.' }
           : canMarkComplete
-            ? { label: 'Your turn', text: `Confirm your visit with ${pro} is done so the payment can be released.` }
+            ? { label: 'Your turn', text: isPaidOnline ? `Confirm your visit with ${pro} is done so the payment can be released.` : `Confirm your visit with ${pro} is done.` }
+            : awaitingPayment
+              ? { label: 'Your turn', text: `Pay ${formatNaira(total)} to keep this visit. Unpaid visits are released 24 hours before they start.` }
             : booking.status === 'pending'
               ? { label: 'What happens next', text: `${business.business_name} will confirm your booking soon. We’ll let you know as soon as they do.` }
               : { label: 'What happens next', text: `You’ll get a reminder the day before. Please arrive 10 minutes early.` };
@@ -373,13 +387,15 @@ export default function BookingDetails({
                                                 <>
                                                     You can cancel or reschedule for free for another <strong className="text-ink">{formatCountdown(freeUntil - now)}</strong>.
                                                 </>
+                                            ) : !hasLateFee ? (
+                                                <>Your appointment is less than {policy.changeCutoffHours} hours away. You can still cancel, but please let {pro} know early.</>
                                             ) : (
                                                 <>Your appointment is less than {policy.changeCutoffHours} hours away, so cancelling now keeps {policy.latePenaltyPercent}% of your payment.</>
                                             )}
                                         </p>
                                     </div>
-                                    <span className={cn('flex h-8.5 items-center rounded-full px-3 text-[13px] font-bold', isFreeToChange ? 'bg-lime text-forest' : 'bg-[#FFF4D6] text-[#7A5200]')}>
-                                        {isFreeToChange ? 'Free to cancel now' : `${policy.latePenaltyPercent}% fee applies`}
+                                    <span className={cn('flex h-8.5 items-center rounded-full px-3 text-[13px] font-bold', !hasLateFee ? 'bg-lime text-forest' : 'bg-[#FFF4D6] text-[#7A5200]')}>
+                                        {!hasLateFee ? 'Free to cancel now' : `${policy.latePenaltyPercent}% fee applies`}
                                     </span>
                                 </div>
 
@@ -400,7 +416,7 @@ export default function BookingDetails({
                                             <span>
                                                 <strong>Booked</strong>
                                                 <br />
-                                                <span className="text-moss">Cancel free, full refund</span>
+                                                <span className="text-moss">{isPaidOnline ? 'Cancel free, full refund' : 'Cancel or reschedule'}</span>
                                             </span>
                                             <span className="text-right">
                                                 <strong>{dateTime(new Date(freeUntil), { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</strong>
@@ -411,17 +427,27 @@ export default function BookingDetails({
                                         <div className="flex-1 text-right">
                                             <strong>{dateTime(start, { hour: 'numeric', minute: '2-digit' })}</strong>
                                             <br />
-                                            <span className="text-[#7A5200]">{policy.latePenaltyPercent}% kept</span>
+                                            <span className="text-[#7A5200]">{isPaidOnline ? `${policy.latePenaltyPercent}% kept` : 'Cancel only'}</span>
                                         </div>
                                     </div>
                                 </div>
 
-                                <div className="flex items-center gap-2.5 border-t border-line pt-3.5 text-[13px] text-moss">
-                                    <ShieldCheck className="size-4 text-leaf" />
-                                    If {pro} cancels or doesn’t show, you always get everything back.
-                                </div>
+                                {isPaidOnline && (
+                                    <div className="flex items-center gap-2.5 border-t border-line pt-3.5 text-[13px] text-moss">
+                                        <ShieldCheck className="size-4 text-leaf" />
+                                        If {pro} cancels or doesn’t show, you get everything back. Report a no-show within 24 hours.
+                                    </div>
+                                )}
                             </section>
                         )}
+
+                        <BookingChat
+                            bookingId={booking.id}
+                            messages={messages}
+                            otherName={business.business_name}
+                            isClosed={isCancelled}
+                            className="rounded-3xl border border-line px-6 py-5.5"
+                        />
 
                         {isCompleted && (
                             <section className="flex flex-col gap-4 rounded-3xl border border-line px-6 py-5.5">
@@ -438,21 +464,46 @@ export default function BookingDetails({
                             {services.map((service) => (
                                 <PaymentLine key={service.id} label={service.name} value={formatNaira(service.price)} />
                             ))}
+                            {total !== subtotal && subtotal > 0 && (
+                                <PaymentLine
+                                    label={total > subtotal ? 'Home visit and fees' : 'Discount'}
+                                    value={`${total > subtotal ? '' : '−'}${formatNaira(Math.abs(total - subtotal))}`}
+                                />
+                            )}
                             {booking.payment_method === 'online' ? (
                                 <>
-                                    <PaymentLine label="Paid from wallet" value={`−${formatNaira(held || total)}`} highlight />
-                                    <div className="flex justify-between border-t border-white/15 pt-3.5 text-lg font-bold">
-                                        <span>Left to pay</span>
-                                        <span>{formatNaira(Math.max(total - (held || total), 0))}</span>
-                                    </div>
-                                    <InfoNote>
-                                        {booking.escrow_status === 'held'
-                                            ? 'Your payment is held by Proxideck until you confirm the appointment is done.'
-                                            : `Payment status: ${formatStatus(booking.escrow_status ?? 'pending')}.`}
-                                    </InfoNote>
-                                    <Link href={wallet.index()} className="text-sm font-bold text-lime">
-                                        View in wallet →
-                                    </Link>
+                                    {paid > 0 && <PaymentLine label="Paid" value={`−${formatNaira(paid)}`} highlight />}
+                                    {!isCancelled && (
+                                        <div className="flex justify-between border-t border-white/15 pt-3.5 text-lg font-bold">
+                                            <span>Left to pay</span>
+                                            <span>{formatNaira(Math.max(total - paid, 0))}</span>
+                                        </div>
+                                    )}
+                                    {awaitingPayment ? (
+                                        <button
+                                            type="button"
+                                            disabled={openingPayment}
+                                            onClick={() =>
+                                                router.post(
+                                                    appointments.pay.url(booking.id),
+                                                    {},
+                                                    { onStart: () => setOpeningPayment(true), onFinish: () => setOpeningPayment(false) },
+                                                )
+                                            }
+                                            className="h-12.5 rounded-full bg-lime text-[15px] font-bold text-forest disabled:opacity-50"
+                                        >
+                                            {openingPayment ? 'Opening payment…' : `Pay ${formatNaira(total)}`}
+                                        </button>
+                                    ) : (
+                                        booking.escrow_status &&
+                                        booking.escrow_status !== 'pending' && (
+                                            <InfoNote>
+                                                {booking.escrow_status === 'held'
+                                                    ? 'Your payment is held by Proxideck until you confirm the appointment is done, or 24 hours after it ends.'
+                                                    : `Payment status: ${formatStatus(booking.escrow_status)}.`}
+                                            </InfoNote>
+                                        )
+                                    )}
                                 </>
                             ) : (
                                 <div className="flex justify-between border-t border-white/15 pt-3.5 text-lg font-bold">
@@ -531,7 +582,7 @@ export default function BookingDetails({
             </div>
 
             {dialog === 'cancel' && <CancelDialog booking={booking} pro={pro} isFree={isFreeToChange} policy={policy} onClose={() => setDialog(null)} />}
-            {dialog === 'complete' && <CompleteDialog bookingId={booking.id} pro={pro} onClose={() => setDialog(null)} />}
+            {dialog === 'complete' && <CompleteDialog bookingId={booking.id} pro={pro} isPaidOnline={isPaidOnline} onClose={() => setDialog(null)} />}
             {dialog === 'report' && <ReportDialog bookingId={booking.id} onClose={() => setDialog(null)} />}
             {dialog === 'reschedule' && (
                 <RescheduleDialog
@@ -620,10 +671,10 @@ function CancelDialog({
         form.post(`/appointments/${booking.id}/cancel`, { preserveScroll: true, onSuccess: onClose });
     };
 
-    const description = isFree
-        ? booking.payment_method === 'online'
-            ? 'You’re inside the free window, so your payment goes straight back to your wallet.'
-            : 'You’re inside the free window, so there’s no charge for cancelling.'
+    const description = isFree || booking.escrow_status !== 'held'
+        ? booking.escrow_status === 'held'
+            ? 'You’re inside the free window, so your full payment goes back to the way you paid. Banks can take up to 10 working days.'
+            : 'There’s no charge for cancelling this booking.'
         : `Your appointment is less than ${policy.changeCutoffHours} hours away, so ${policy.latePenaltyPercent}% of your payment is kept and the rest is refunded.`;
 
     return (
@@ -652,7 +703,7 @@ function CancelDialog({
     );
 }
 
-function CompleteDialog({ bookingId, pro, onClose }: { bookingId: string; pro: string; onClose: () => void }) {
+function CompleteDialog({ bookingId, pro, isPaidOnline, onClose }: { bookingId: string; pro: string; isPaidOnline: boolean; onClose: () => void }) {
     const form = useForm({ rating: 5, comment: '' });
 
     const submit = (event: FormEvent) => {
@@ -661,7 +712,7 @@ function CompleteDialog({ bookingId, pro, onClose }: { bookingId: string; pro: s
     };
 
     return (
-        <ModalShell title="Is your visit done?" description={`Confirming releases the payment to ${pro}. Add a quick review while it’s fresh.`} onClose={onClose}>
+        <ModalShell title="Is your visit done?" description={`${isPaidOnline ? `Confirming releases the payment to ${pro}. ` : ''}Add a quick review while it’s fresh.`} onClose={onClose}>
             <form onSubmit={submit} className="flex flex-col gap-4">
                 <div className="flex gap-1.5" role="radiogroup" aria-label="Rating">
                     {[1, 2, 3, 4, 5].map((value) => (

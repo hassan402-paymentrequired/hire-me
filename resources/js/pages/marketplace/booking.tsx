@@ -61,7 +61,6 @@ interface Props {
     teamMembers: TeamMember[];
     clientAddresses: ClientAddressOption[];
     businessAddressOption?: BusinessAddressOption | null;
-    walletBalance?: number | null;
     settings?: ProviderSettings;
     recurringDiscountPercent?: number;
 }
@@ -99,7 +98,6 @@ export default function Booking({
     teamMembers,
     clientAddresses: initialClientAddresses,
     businessAddressOption,
-    walletBalance,
     settings,
     recurringDiscountPercent = 10,
 }: Props) {
@@ -165,13 +163,7 @@ export default function Booking({
     const [recurrenceCount, setRecurrenceCount] = useState<number | null>(null);
     const [addressSelectionDialogOpen, setAddressSelectionDialogOpen] = useState(false);
     const [createAddressDialogOpen, setCreateAddressDialogOpen] = useState(false);
-    const [paymentOption, setPaymentOption] = useState<PaymentOption>(() => {
-        if (!supportsOnlinePayment) {
-            return 'offline';
-        }
-
-        return walletBalance == null ? 'card' : 'online';
-    });
+    const [paymentOption, setPaymentOption] = useState<PaymentOption>(supportsOnlinePayment ? 'online' : 'offline');
     const [promo, setPromo] = useState<AppliedPromo | null>(null);
     const [promoError, setPromoError] = useState<string | null>(null);
     const [checkingPromo, setCheckingPromo] = useState(false);
@@ -339,7 +331,6 @@ export default function Booking({
         submit(payload);
     };
 
-    const walletShort = paymentOption === 'online' && (walletBalance ?? 0) < pricing.totalPrice;
     const paidToday = rescheduleId || paymentOption === 'offline' ? 0 : pricing.totalPrice;
     const stepIndex = STEPS.findIndex((item) => item.key === step);
     const goTo = (key: StepKey) => {
@@ -353,19 +344,16 @@ export default function Booking({
             return { label: submitting ? 'Saving…' : 'Confirm new time', hint: 'Your payment stays where it is' };
         }
         if (submitting) {
-            return { label: paymentOption === 'card' ? 'Opening payment…' : 'Booking…', hint: null };
+            return { label: paidToday > 0 ? 'Opening payment…' : 'Booking…', hint: null };
         }
         if (paymentOption === 'offline') {
             return { label: 'Confirm booking', hint: `Pay ${formatNaira(pricing.totalPrice)} at the visit` };
         }
-        if (paymentOption === 'card') {
-            return { label: `Confirm and pay ${formatNaira(pricing.totalPrice)}`, hint: 'You’ll pay on the next screen' };
+        if (paidToday <= 0) {
+            return { label: 'Confirm booking', hint: 'Nothing to pay' };
         }
 
-        return {
-            label: `Confirm and pay ${formatNaira(pricing.totalPrice)}`,
-            hint: walletShort ? 'Not enough in your wallet. Top up or pay by card' : 'Paid from your wallet · held until your visit',
-        };
+        return { label: `Confirm and pay ${formatNaira(paidToday)}`, hint: 'You’ll pay on the next screen' };
     };
 
     const cta =
@@ -385,7 +373,7 @@ export default function Booking({
                 }
               : {
                     ...confirmCta(),
-                    disabled: submitting || !canBookProvider || !selectedSlot || selectedServiceIds.length === 0 || (!rescheduleId && walletShort),
+                    disabled: submitting || !canBookProvider || !selectedSlot || selectedServiceIds.length === 0,
                     onClick: submitBooking,
                 };
 
@@ -551,7 +539,6 @@ export default function Booking({
                                 onPaymentOptionChange={setPaymentOption}
                                 supportsOnlinePayment={supportsOnlinePayment}
                                 supportsOfflineBooking={supportsOfflineBooking}
-                                walletBalance={walletBalance ?? null}
                                 businessName={provider.businessName}
                                 promo={promo}
                                 promoDiscount={pricing.promoDiscount}

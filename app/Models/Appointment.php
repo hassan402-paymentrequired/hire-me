@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[ObservedBy(AppointmentObserver::class)]
 class Appointment extends Model
@@ -115,6 +116,19 @@ class Appointment extends Model
             ->orderBy('appointment_services.id');
     }
 
+    public function payments()
+    {
+        return $this->hasMany(BookingPayment::class);
+    }
+
+    /**
+     * The visit is reserved but the client still has to pay for it
+     */
+    public function isAwaitingPayment(): bool
+    {
+        return $this->escrow_status === 'pending';
+    }
+
     public function promoCode()
     {
         return $this->belongsTo(PromoCode::class);
@@ -128,6 +142,19 @@ class Appointment extends Model
     public function reports()
     {
         return $this->hasMany(Report::class);
+    }
+
+    public function messages(): HasMany
+    {
+        return $this->hasMany(BookingMessage::class);
+    }
+
+    /**
+     * Someone reported this booking and an admin hasn't settled it yet
+     */
+    public function hasOpenReport(): bool
+    {
+        return $this->reports()->open()->exists();
     }
 
     public function escrowTransaction()

@@ -1,3 +1,4 @@
+import { BookingChat, type BookingMessage } from '@/components/booking-chat';
 import KeenIcon from '@/components/keen-icon';
 import { AppSelect } from '@/components/ui/app-select';
 import { Button } from '@/components/ui/button';
@@ -89,12 +90,18 @@ export default function AppointmentDetailsPage({
     canComplete,
     canReportClient,
     waitingForClientApproval,
+    hasOpenReport,
+    payoutHoldHours,
+    messages,
 }: {
     appointment: AppointmentDetails;
     canCancel: boolean;
     canComplete: boolean;
     canReportClient: boolean;
     waitingForClientApproval: boolean;
+    hasOpenReport: boolean;
+    payoutHoldHours: number;
+    messages: BookingMessage[];
 }) {
     const [isProcessing, setIsProcessing] = React.useState(false);
     const [confirmDialogOpen, setConfirmDialogOpen] = React.useState(false);
@@ -322,7 +329,7 @@ export default function AppointmentDetailsPage({
                       detail:
                           isPaymentReleased && appointment.payment_released_at
                               ? appointment.payment_released_at
-                              : 'To your wallet',
+                              : 'To your earnings',
                       state: isPaymentReleased ? 'done' : 'todo',
                   },
               ];
@@ -387,7 +394,7 @@ export default function AppointmentDetailsPage({
                             </div>
                             {appointment.email && (
                                 <a
-                                    href={`mailto:${appointment.email}`}
+                                    href="#messages"
                                     aria-label="Email client"
                                     className="flex size-11 items-center justify-center rounded-xl border border-[#0E3B2E]/12 text-[#0E3B2E] hover:bg-muted dark:border-white/15 dark:text-[#C8F169]"
                                 >
@@ -540,9 +547,11 @@ export default function AppointmentDetailsPage({
                                     {isOffline
                                         ? 'Booked without upfront payment. The client pays you on site.'
                                         : isPaymentReleased
-                                          ? `Payment released to your wallet${appointment.payment_released_at ? ` on ${appointment.payment_released_at}` : ''}.`
+                                          ? `Payment added to your earnings${appointment.payment_released_at ? ` on ${appointment.payment_released_at}` : ''}.`
                                           : isEscrowHeld
-                                            ? 'Paid online and held safely. It’s released when the client confirms, or automatically 15 minutes after the end time.'
+                                            ? hasOpenReport
+                                                ? 'This booking has been reported, so the payment is on hold until our team settles it.'
+                                                : `Paid online and held safely. It’s released when the client confirms, or automatically ${payoutHoldHours} hours after the end time.`
                                             : `Payment status: ${paymentStateLabel}.`}
                                 </span>
                             </div>
@@ -564,6 +573,14 @@ export default function AppointmentDetailsPage({
                                 </span>
                             </div>
                         </section>
+
+                        <BookingChat
+                            bookingId={appointment.id}
+                            messages={messages}
+                            otherName={appointment.client_name}
+                            isClosed={appointment.status === 'cancelled'}
+                            className={`${card} p-[22px]`}
+                        />
                     </div>
 
                     {/* Side column */}
@@ -609,9 +626,9 @@ export default function AppointmentDetailsPage({
                                             <b className="text-foreground">
                                                 Waiting for the client.
                                             </b>{' '}
-                                            Payment is released when they
-                                            confirm, or automatically 15 minutes
-                                            after the end time.
+                                            {isOffline
+                                                ? `The booking closes when they confirm, or automatically ${payoutHoldHours} hours after the end time.`
+                                                : `Payment is released when they confirm, or automatically ${payoutHoldHours} hours after the end time.`}
                                         </span>
                                     </div>
                                 )}
@@ -633,9 +650,8 @@ export default function AppointmentDetailsPage({
                                         Mark as completed
                                     </button>
                                 )}
-                                {(appointment.email || showCancelAction) && (
+                                {showCancelAction && (
                                     <div className="grid grid-cols-2 gap-2.5">
-                                        {appointment.email ? (
                                             <a
                                                 href={`mailto:${appointment.email}`}
                                                 className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-[#0E3B2E]/15 text-sm font-bold text-foreground hover:bg-muted dark:border-white/15"
@@ -646,9 +662,6 @@ export default function AppointmentDetailsPage({
                                                 />
                                                 Message
                                             </a>
-                                        ) : (
-                                            <span />
-                                        )}
                                         {showCancelAction && (
                                             <button
                                                 type="button"
@@ -757,7 +770,7 @@ export default function AppointmentDetailsPage({
                     />
                 }
                 title="Mark as Completed"
-                description="Mark this appointment as completed? This records that you have delivered the service. Payment is released when the client marks it as completed or automatically 15 minutes after the appointment end time."
+                description={`This records that you have delivered the service. ${isOffline ? 'The booking closes' : 'Payment is released'} when the client confirms, or automatically ${payoutHoldHours} hours after the end time.`}
                 acceptLabel="Mark Complete"
                 rejectLabel="Cancel"
                 onAccept={submitComplete}

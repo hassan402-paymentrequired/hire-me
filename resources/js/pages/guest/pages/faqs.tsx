@@ -8,11 +8,11 @@ interface Props {
 const faqs = [
     {
         q: 'How do I book a service?',
-        a: 'Browse providers on our marketplace, select a service, choose a time slot, and confirm your booking. You can pay securely through our platform.',
+        a: 'Browse providers on our marketplace, select a service, choose a time slot, and confirm your booking. You’ll see how to pay before you confirm.',
     },
     {
         q: 'How are providers verified?',
-        a: 'All providers go through our verification process, including business profile review and compliance checks, before they can offer services.',
+        a: 'All providers go through our verification process, including an ID check by our team, before they appear in search.',
     },
     {
         q: 'Can I cancel or reschedule a booking?',

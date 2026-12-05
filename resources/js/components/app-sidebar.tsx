@@ -33,7 +33,9 @@ const AnalyticsIcon = () => (
 const ServicesIcon = () => <KeenIcon name="element-8" className="text-base" />;
 const GalleryIcon = () => <KeenIcon name="picture" className="text-base" />;
 const TeamIcon = () => <KeenIcon name="people" className="text-base" />;
-const WalletIcon = () => <KeenIcon name="credit-cart" className="text-base" />;
+const EarningsIcon = () => (
+    <KeenIcon name="credit-cart" className="text-base" />
+);
 const BillingIcon = () => <KeenIcon name="bill" className="text-base" />;
 const SettingsIcon = () => <KeenIcon name="setting" className="text-base" />;
 const IntegrationIcon = () => (
@@ -50,7 +52,9 @@ const footerNavItems: any[] = [
 ];
 
 export function AppSidebar() {
-    const { features } = usePage<SharedData>().props;
+    const { auth, features } = usePage<SharedData>().props;
+    const isOwner = auth.user?.has_provider_setup ?? false;
+    const subscriptionsEnabled = features?.subscriptions ?? false;
     const providerWidgetEnabled = features?.provider_widget ?? false;
 
     const mainNavItems: any[] = useMemo(
@@ -111,16 +115,24 @@ export function AppSidebar() {
                         icon: TeamIcon,
                         isLocked: false,
                     },
-                    {
-                        title: 'Wallet',
-                        href: '/wallet/withdraw',
-                        icon: WalletIcon,
-                    },
-                    {
-                        title: 'Billing',
-                        href: business.billing(),
-                        icon: BillingIcon,
-                    },
+                    ...(isOwner
+                        ? [
+                              {
+                                  title: 'Earnings',
+                                  href: '/wallet/withdraw',
+                                  icon: EarningsIcon,
+                              },
+                          ]
+                        : []),
+                    ...(subscriptionsEnabled
+                        ? [
+                              {
+                                  title: 'Billing',
+                                  href: business.billing(),
+                                  icon: BillingIcon,
+                              },
+                          ]
+                        : []),
                     {
                         title: 'Business Settings',
                         href: business.settings(),
@@ -140,7 +152,7 @@ export function AppSidebar() {
                 ],
             },
         ],
-        [providerWidgetEnabled],
+        [isOwner, providerWidgetEnabled, subscriptionsEnabled],
     );
 
     return (

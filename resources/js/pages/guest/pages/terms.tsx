@@ -8,7 +8,7 @@ export default function Terms({ title }: { title: string }) {
             lastUpdated="November 2026"
             summary={[
                 'Book in good faith and turn up on time.',
-                'Payments are held until your appointment is complete.',
+                'Online payments are held until your appointment is complete.',
                 'Reviews must be honest and based on a real booking.',
             ]}
             sections={[
@@ -20,12 +20,12 @@ export default function Terms({ title }: { title: string }) {
                 {
                     id: 'bookings',
                     title: 'Bookings and cancellations',
-                    body: 'A booking is confirmed when the provider accepts it. Each provider sets a cancellation window, shown before you pay. Late cancellations may mean you lose part of your payment.',
+                    body: 'A booking is confirmed when the provider accepts it. Each provider sets a cancellation window, shown before you pay. If you paid online, a late cancellation may mean you lose part of your payment.',
                 },
                 {
                     id: 'payments',
                     title: 'Payments and refunds',
-                    body: 'Payments are held in escrow and released to the provider after both sides confirm the appointment is complete. If the provider cancels or does not show up, the money goes back to your wallet.',
+                    body: 'When you pay online, we hold the money until the appointment is done. It goes to the provider once you confirm, or 24 hours after the appointment ends if you have not reported a problem. If you report one, we hold the money until we have looked into it. If the provider cancels or does not show up, it goes back to the card or account you paid with. When you pay the provider in person, the payment is between you and them.',
                 },
                 {
                     id: 'providers',

@@ -13,7 +13,7 @@ import {
     Star,
     Store,
     Users,
-    Wallet,
+    MessageCircle,
     type LucideIcon,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -37,9 +37,9 @@ const benefits: Benefit[] = [
         className: 'bg-forest text-white md:col-span-2',
     },
     {
-        icon: Wallet,
-        title: 'Deposits upfront',
-        text: 'Clients pay a deposit from their wallet before they arrive, so no-shows stop costing you.',
+        icon: MessageCircle,
+        title: 'Chat on every booking',
+        text: 'Clients can ask questions and share directions right on the booking, so nothing gets lost.',
         className: 'bg-lime text-forest',
     },
     {
@@ -120,7 +120,7 @@ function BookingPreview() {
                         <div className="text-xl font-bold">3 bookings</div>
                     </div>
                     <span className="rounded-full bg-mint px-2.5 py-1 text-xs font-bold text-forest">
-                        ₦42,000 held
+                        ₦42,000 booked
                     </span>
                 </div>
                 <div className="mt-5 flex flex-col gap-2.5">
@@ -165,13 +165,13 @@ function BookingPreview() {
             </div>
             <div className="absolute -bottom-6 -left-4 flex items-center gap-2.5 rounded-2xl bg-ink px-4 py-3 text-white shadow-xl sm:-left-10">
                 <span className="grid size-8 place-items-center rounded-full bg-lime text-forest">
-                    <Wallet className="size-4" />
+                    <CalendarCheck className="size-4" />
                 </span>
                 <div>
                     <div className="text-[13px] font-bold">
-                        Deposit received
+                        New booking
                     </div>
-                    <div className="text-xs text-sage">₦5,000 · Silk press</div>
+                    <div className="text-xs text-sage">Sat, 10:00 · Silk press</div>
                 </div>
             </div>
         </div>

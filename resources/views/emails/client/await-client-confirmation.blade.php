@@ -8,7 +8,7 @@
     <div class="email-content">
         <p>
             Hi <strong>{{ $user->name }}</strong>,
-            <strong>{{ $appointment->provider->businessProfile->name }}</strong> has marked your appointment
+            <strong>{{ $appointment->provider->businessProfile->business_name }}</strong> has marked your appointment
             as completed on their end. We're just waiting on <strong>you</strong> to confirm before
             releasing the payment to the provider.
         </p>
@@ -108,6 +108,7 @@
     </table>
 
     {{-- Info box --}}
+    @if ($appointment->escrow_status === 'held')
     <div class="info-box">
         <p>
             🔒 &nbsp;<strong>Your payment is protected.</strong> The ₦{{ number_format($appointment->price, 2) }}
@@ -115,14 +116,14 @@
             <strong>{{ $appointment->provider->businessProfile->name }}</strong> once you confirm
             the appointment is complete. If anything went wrong, you can raise a dispute instead.
             <br><br>
-            <span style="color: #b45309; font-size: 13px;"><strong>Note:</strong> If you take no action, the money will be automatically released to the provider 15 minutes after the appointment is marked as completed.</span>
+            <span style="color: #b45309; font-size: 13px;"><strong>Note:</strong> If you take no action, the money will be automatically released to the provider {{ config('fees.payout_hold_hours') }} hours after the appointment ends.</span>
         </p>
     </div>
+    @endif
 
     <div class="email-content">
         <p>
-            Please confirm from your dashboard — it only takes a second and ensures the provider
-            gets paid promptly for their work.
+            Please confirm from your dashboard. It only takes a second, and you can leave a review.
         </p>
         <p style="margin: 0;">
             If you experienced any issues with this appointment, please

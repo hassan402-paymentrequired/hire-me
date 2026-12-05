@@ -3,8 +3,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
-import wallet from '@/routes/wallet';
-import { Link } from '@inertiajs/react';
 import { useState } from 'react';
 
 import type { AppliedPromo, PaymentOption } from '../types';
@@ -16,7 +14,6 @@ interface PaySectionProps {
     onPaymentOptionChange: (option: PaymentOption) => void;
     supportsOnlinePayment: boolean;
     supportsOfflineBooking: boolean;
-    walletBalance: number | null;
     businessName: string;
     promo: AppliedPromo | null;
     promoDiscount: number;
@@ -38,7 +35,6 @@ export function PaySection({
     onPaymentOptionChange,
     supportsOnlinePayment,
     supportsOfflineBooking,
-    walletBalance,
     businessName,
     promo,
     promoDiscount,
@@ -56,31 +52,16 @@ export function PaySection({
     const [promoInput, setPromoInput] = useState('');
     const paidToday = paymentOption === 'offline' ? 0 : total;
     const todayShare = total > 0 ? Math.max(22, Math.round((paidToday / total) * 100)) : 22;
-    const balance = walletBalance ?? 0;
-    const walletShort = paymentOption === 'online' && balance < total;
-
     const methods: { id: PaymentOption; label: string; hint: string }[] = [
         ...(supportsOnlinePayment
             ? [
-                  {
-                      id: 'online' as const,
-                      label: 'Proxideck wallet',
-                      hint: `Balance ${formatNaira(balance)} · ${balance >= total ? 'held safely until your visit' : 'not enough for this booking'}`,
-                  },
-                  { id: 'card' as const, label: 'Card or bank transfer', hint: 'Visa, Mastercard, Verve or transfer' },
+                  { id: 'online' as const, label: 'Card or bank transfer', hint: 'Held safely until your visit' },
               ]
             : []),
         ...(supportsOfflineBooking ? [{ id: 'offline' as const, label: 'Pay at the visit', hint: `Pay ${businessName} on the day` }] : []),
     ];
 
-    const footnote =
-        paymentOption === 'online'
-            ? walletShort
-                ? null
-                : `Wallet after this: ${formatNaira(balance - total)}`
-            : paymentOption === 'card'
-              ? 'You’ll be sent to a secure payment page'
-              : 'Nothing to pay now';
+    const footnote = paymentOption === 'offline' || total <= 0 ? 'Nothing to pay now' : 'You’ll be sent to a secure payment page';
 
     return (
         <section className="flex flex-col gap-4 rounded-[22px] border border-line p-5 sm:p-5.5">
@@ -130,17 +111,7 @@ export function PaySection({
 
             <div className="flex flex-col gap-2.5 text-[13px] text-moss">
                 <span>
-                    {walletShort ? (
-                        <>
-                            You need {formatNaira(total - balance)} more.{' '}
-                            <Link href={wallet.index()} className="font-bold text-forest">
-                                Top up wallet
-                            </Link>{' '}
-                            or pay by card
-                        </>
-                    ) : (
-                        footnote
-                    )}
+                    {footnote}
                     {!promo && !promoOpen && (
                         <>
                             {' · '}

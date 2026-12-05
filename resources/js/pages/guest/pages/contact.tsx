@@ -14,17 +14,17 @@ interface Props {
 
 const categories = [
     { value: 'booking', label: 'A booking' },
-    { value: 'payment', label: 'Wallet, payment or refund' },
+    { value: 'payment', label: 'Payment or refund' },
     { value: 'provider', label: 'Listing my business' },
     { value: 'technical', label: 'Something isn’t working' },
     { value: 'general', label: 'Something else' },
 ];
 
 const faqs = [
-    { question: 'When is my payment released to the pro?', answer: 'After both you and the pro confirm the appointment is complete. Until then it is held by Proxideck.' },
-    { question: 'What if the pro doesn’t show up?', answer: 'Report it from the booking in My bookings. Once we confirm, your money goes back to your wallet.' },
+    { question: 'When is my payment released to the pro?', answer: 'If you paid online, when you confirm the appointment is done, or 24 hours after it ends. Until then we hold it.' },
+    { question: 'What if the pro doesn’t show up?', answer: 'Report it from the booking in My bookings within 24 hours. If you paid online, we hold the money while we check, then send it back to the way you paid.' },
     { question: 'Can I reschedule a booking?', answer: 'Yes. Open the booking in My bookings and choose Reschedule, as long as it is within the pro’s cut-off time.' },
-    { question: 'How do I withdraw my wallet balance?', answer: 'Go to Wallet, add your bank account and tap Withdraw.' },
+    { question: 'How do I withdraw an old wallet balance?', answer: 'Go to Wallet, add your bank account and tap Withdraw.' },
     { question: 'How do I list my business?', answer: 'Tap List your business, add your services and hours, then verify your ID.' },
 ];
 

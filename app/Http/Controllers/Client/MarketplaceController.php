@@ -13,7 +13,6 @@ use App\Models\ProviderGalleryItem;
 use App\Models\Service;
 use App\Models\TeamMember;
 use App\Models\User;
-use App\Models\Wallet;
 use App\Models\WorkHour;
 use App\Services\BookingQuoteService;
 use App\Services\BookingWaitlistService;
@@ -131,7 +130,7 @@ class MarketplaceController extends Controller
         $canReview = false;
         $isFavourite = false;
         $bookingEligibility = $this->bookingEligibilityForProvider($provider);
-        $deliverySettings = ProviderSettings::resolve($businessProfile->settings ?? []);
+        $deliverySettings = ProviderSettings::forBooking($businessProfile->settings ?? []);
         $serviceDeliveryMode = ServiceDeliveryMode::resolve($deliverySettings);
 
         if (auth()->check()) {
@@ -390,12 +389,6 @@ class MarketplaceController extends Controller
             ])
             ->firstOrFail();
 
-        $walletBalance = null;
-        if (auth()->check()) {
-            $wallet = Wallet::firstOrCreate(['user_id' => auth()->id()]);
-            $walletBalance = $wallet->balance;
-        }
-
         $user = auth()->user();
         $clientAddresses = $user
             ? ClientAddress::query()
@@ -427,7 +420,7 @@ class MarketplaceController extends Controller
             ];
         }
 
-        $settings = ProviderSettings::resolve($businessProfile->settings ?? []);
+        $settings = ProviderSettings::forBooking($businessProfile->settings ?? []);
         $serviceDeliveryMode = ServiceDeliveryMode::resolve($settings);
         $teamMembers = TeamMember::query()
             ->where('provider_id', $provider->id)
@@ -481,7 +474,6 @@ class MarketplaceController extends Controller
                 'categoryName' => $service->serviceCategory?->name,
                 'isMostBooked' => in_array($service->id, $mostBookedServiceIds, true),
             ])->values(),
-            'walletBalance' => $walletBalance,
             'clientAddresses' => $clientAddresses,
             'businessAddressOption' => $businessAddressOption,
             'teamMembers' => $bookableTeamMembers->count() > 0

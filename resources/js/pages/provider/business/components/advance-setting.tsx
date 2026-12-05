@@ -2,6 +2,8 @@
 import KeenIcon from '@/components/keen-icon';
 import { AppSelect } from '@/components/ui/app-select';
 import { cn } from '@/lib/utils';
+import { type SharedData } from '@/types';
+import { usePage } from '@inertiajs/react';
 import { type ReactNode } from 'react';
 
 interface AdvancedSettingsProps {
@@ -15,7 +17,6 @@ interface AdvancedSettingsProps {
         allowOffHoursRequests?: boolean;
         max_bookings_per_week?: string | number;
         max_bookings_per_month?: string | number;
-        auto_release_payment?: boolean;
         accept_online_payment?: boolean;
         accept_offline_booking?: boolean;
         offers_home_service?: boolean;
@@ -176,6 +177,9 @@ const AdvancedSettings = ({
     settings,
     onSettingsChange,
 }: AdvancedSettingsProps) => {
+    const { features } = usePage<SharedData>().props;
+    const hasOnlinePayments = features?.online_payments ?? true;
+    const hasSubscriptions = features?.subscriptions ?? false;
     const deliveryMode =
         settings?.service_delivery_mode ??
         (settings?.offers_home_service
@@ -185,201 +189,6 @@ const AdvancedSettings = ({
 
     return (
         <div className="flex flex-col gap-4">
-            <Group title="Timing">
-                <Rule
-                    title="Buffer time between appointments"
-                    description="Time to reset before the next client."
-                    htmlFor="bufferTime"
-                >
-                    <AppSelect
-                        id="bufferTime"
-                        value={settings?.bufferTime || '0'}
-                        onChange={(value) =>
-                            onSettingsChange('bufferTime', value)
-                        }
-                        options={[...bufferOptions]}
-                        size="sm"
-                        className="w-[180px]"
-                        triggerClassName="min-h-11 rounded-[10px] font-semibold"
-                    />
-                </Rule>
-                <Rule
-                    title="How far ahead clients can book"
-                    description="Clients can’t book further out than this."
-                    htmlFor="advanceBooking"
-                >
-                    <AppSelect
-                        id="advanceBooking"
-                        value={settings?.advanceBooking || '30'}
-                        onChange={(value) =>
-                            onSettingsChange('advanceBooking', value)
-                        }
-                        options={[...advanceBookingOptions]}
-                        size="sm"
-                        className="w-[180px]"
-                        triggerClassName="min-h-11 rounded-[10px] font-semibold"
-                    />
-                </Rule>
-                <Rule
-                    title="Minimum notice"
-                    description="How soon before a slot clients can still book it."
-                    htmlFor="minNotice"
-                >
-                    <NumberInput
-                        id="minNotice"
-                        value={settings?.minNotice}
-                        suffix="hours"
-                        placeholder="0"
-                        onChange={(value) =>
-                            onSettingsChange('minNotice', value)
-                        }
-                    />
-                </Rule>
-                <Rule
-                    title="Allow same-day bookings"
-                    description="Clients can book for later today."
-                >
-                    <Toggle
-                        checked={settings?.allowSameDay ?? false}
-                        label="Allow same-day bookings"
-                        onChange={(value) =>
-                            onSettingsChange('allowSameDay', value)
-                        }
-                    />
-                </Rule>
-                <Rule
-                    title="Accept requests outside hours"
-                    description="Clients can ask for a time outside your business hours. You approve each one."
-                >
-                    <Toggle
-                        checked={settings?.allowOffHoursRequests ?? false}
-                        label="Accept requests outside hours"
-                        onChange={(value) =>
-                            onSettingsChange('allowOffHoursRequests', value)
-                        }
-                    />
-                </Rule>
-            </Group>
-
-            <Group title="Limits">
-                <Rule
-                    title="Max bookings per day"
-                    description="Across all clients. Leave empty for no limit."
-                    htmlFor="maxDaily"
-                >
-                    <NumberInput
-                        id="maxDaily"
-                        value={settings?.maxDaily}
-                        suffix="per day"
-                        onChange={(value) =>
-                            onSettingsChange('maxDaily', value)
-                        }
-                    />
-                </Rule>
-                <Rule
-                    title="Max bookings per client, per week"
-                    description="Stops one client filling your week."
-                    htmlFor="max_bookings_per_week"
-                >
-                    <NumberInput
-                        id="max_bookings_per_week"
-                        value={settings?.max_bookings_per_week}
-                        suffix="per week"
-                        onChange={(value) =>
-                            onSettingsChange('max_bookings_per_week', value)
-                        }
-                    />
-                </Rule>
-                <Rule
-                    title="Max bookings per client, per month"
-                    htmlFor="max_bookings_per_month"
-                >
-                    <NumberInput
-                        id="max_bookings_per_month"
-                        value={settings?.max_bookings_per_month}
-                        suffix="per month"
-                        onChange={(value) =>
-                            onSettingsChange('max_bookings_per_month', value)
-                        }
-                    />
-                </Rule>
-            </Group>
-
-            <Group title="Confirmation & payment">
-                <Rule
-                    title="Auto-confirm bookings"
-                    description="New bookings are confirmed instantly. Turn off to review each one."
-                >
-                    <Toggle
-                        checked={settings?.autoConfirm ?? false}
-                        label="Auto-confirm bookings"
-                        onChange={(value) =>
-                            onSettingsChange('autoConfirm', value)
-                        }
-                    />
-                </Rule>
-                <Rule
-                    title="Accept online payment"
-                    description="Clients pay when booking. Money is held until the service is done."
-                >
-                    <Toggle
-                        checked={settings?.accept_online_payment ?? true}
-                        label="Accept online payment"
-                        onChange={(value) =>
-                            onSettingsChange('accept_online_payment', value)
-                        }
-                    />
-                </Rule>
-                <Rule
-                    title="Allow pay on site"
-                    description="Clients can book now and pay you in person."
-                >
-                    <Toggle
-                        checked={settings?.accept_offline_booking ?? false}
-                        label="Allow pay on site"
-                        onChange={(value) =>
-                            onSettingsChange('accept_offline_booking', value)
-                        }
-                    />
-                </Rule>
-                <Rule
-                    title="How Proxideck charges you"
-                    description="Pay 10% per booking, or a flat subscription from the Billing page."
-                >
-                    <div
-                        role="radiogroup"
-                        aria-label="Billing model"
-                        className="flex gap-1 rounded-xl bg-muted p-1"
-                    >
-                        {[
-                            { value: 'commission', label: '10% per booking' },
-                            { value: 'subscription', label: 'Subscription' },
-                        ].map((option) => (
-                            <button
-                                key={option.value}
-                                type="button"
-                                role="radio"
-                                aria-checked={billingModel === option.value}
-                                onClick={() =>
-                                    onSettingsChange(
-                                        'billing_model',
-                                        option.value,
-                                    )
-                                }
-                                className={cn(
-                                    'h-[38px] rounded-[9px] px-3 text-[13px] font-bold',
-                                    billingModel === option.value
-                                        ? 'bg-card text-foreground shadow-sm'
-                                        : 'text-muted-foreground',
-                                )}
-                            >
-                                {option.label}
-                            </button>
-                        ))}
-                    </div>
-                </Rule>
-            </Group>
-
             <Group title="Where you work">
                 <div
                     role="radiogroup"
@@ -457,6 +266,258 @@ const AdvancedSettings = ({
                     </Rule>
                 )}
             </Group>
+
+            <Group title="Bookings">
+                <Rule
+                    title="Minimum notice"
+                    description="How soon before a slot clients can still book it."
+                    htmlFor="minNotice"
+                >
+                    <NumberInput
+                        id="minNotice"
+                        value={settings?.minNotice}
+                        suffix="hours"
+                        placeholder="0"
+                        onChange={(value) =>
+                            onSettingsChange('minNotice', value)
+                        }
+                    />
+                </Rule>
+                <Rule
+                    title="Allow same-day bookings"
+                    description="Clients can book for later today."
+                >
+                    <Toggle
+                        checked={settings?.allowSameDay ?? false}
+                        label="Allow same-day bookings"
+                        onChange={(value) =>
+                            onSettingsChange('allowSameDay', value)
+                        }
+                    />
+                </Rule>
+                {hasOnlinePayments && (
+                    <>
+                        <Rule
+                            title="Auto-confirm bookings"
+                            description="Bookings paid online are confirmed instantly. You still approve the ones paid in person."
+                        >
+                            <Toggle
+                                checked={settings?.autoConfirm ?? false}
+                                label="Auto-confirm bookings"
+                                onChange={(value) =>
+                                    onSettingsChange('autoConfirm', value)
+                                }
+                            />
+                        </Rule>
+                        <Rule
+                            title="Accept online payment"
+                            description="Clients pay when booking. Money is held until the service is done."
+                        >
+                            <Toggle
+                                checked={
+                                    settings?.accept_online_payment ?? true
+                                }
+                                label="Accept online payment"
+                                onChange={(value) =>
+                                    onSettingsChange(
+                                        'accept_online_payment',
+                                        value,
+                                    )
+                                }
+                            />
+                        </Rule>
+                        <Rule
+                            title="Allow pay on site"
+                            description="Clients can book now and pay you in person."
+                        >
+                            <Toggle
+                                checked={
+                                    settings?.accept_offline_booking ?? false
+                                }
+                                label="Allow pay on site"
+                                onChange={(value) =>
+                                    onSettingsChange(
+                                        'accept_offline_booking',
+                                        value,
+                                    )
+                                }
+                            />
+                        </Rule>
+                    </>
+                )}
+            </Group>
+
+            <details className="group rounded-[20px]">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-[20px] border border-[#0E3B2E]/10 bg-card px-[22px] py-[18px] focus-visible:ring-[3px] focus-visible:ring-[#C8F169]/60 focus-visible:outline-none dark:border-white/10 [&::-webkit-details-marker]:hidden">
+                    <span className="flex flex-col gap-0.5">
+                        <span className="font-[Sora] text-lg font-semibold text-foreground">
+                            Advanced
+                        </span>
+                        <span className="text-[13px] text-muted-foreground">
+                            Buffers, booking limits and requests outside your
+                            hours. Most businesses can skip these.
+                        </span>
+                    </span>
+                    <KeenIcon
+                        name="down"
+                        className="text-base text-muted-foreground transition-transform group-open:rotate-180"
+                    />
+                </summary>
+                <div className="mt-4 flex flex-col gap-4">
+                    <Group title="Timing">
+                        <Rule
+                            title="Buffer time between appointments"
+                            description="Time to reset before the next client."
+                            htmlFor="bufferTime"
+                        >
+                            <AppSelect
+                                id="bufferTime"
+                                value={settings?.bufferTime || '0'}
+                                onChange={(value) =>
+                                    onSettingsChange('bufferTime', value)
+                                }
+                                options={[...bufferOptions]}
+                                size="sm"
+                                className="w-[180px]"
+                                triggerClassName="min-h-11 rounded-[10px] font-semibold"
+                            />
+                        </Rule>
+                        <Rule
+                            title="How far ahead clients can book"
+                            description="Clients can’t book further out than this."
+                            htmlFor="advanceBooking"
+                        >
+                            <AppSelect
+                                id="advanceBooking"
+                                value={settings?.advanceBooking || '30'}
+                                onChange={(value) =>
+                                    onSettingsChange('advanceBooking', value)
+                                }
+                                options={[...advanceBookingOptions]}
+                                size="sm"
+                                className="w-[180px]"
+                                triggerClassName="min-h-11 rounded-[10px] font-semibold"
+                            />
+                        </Rule>
+                        <Rule
+                            title="Accept requests outside hours"
+                            description="Clients can ask for a time outside your business hours. You approve each one."
+                        >
+                            <Toggle
+                                checked={
+                                    settings?.allowOffHoursRequests ?? false
+                                }
+                                label="Accept requests outside hours"
+                                onChange={(value) =>
+                                    onSettingsChange(
+                                        'allowOffHoursRequests',
+                                        value,
+                                    )
+                                }
+                            />
+                        </Rule>
+                    </Group>
+
+                    <Group title="Limits">
+                        <Rule
+                            title="Max bookings per day"
+                            description="Across all clients. Leave empty for no limit."
+                            htmlFor="maxDaily"
+                        >
+                            <NumberInput
+                                id="maxDaily"
+                                value={settings?.maxDaily}
+                                suffix="per day"
+                                onChange={(value) =>
+                                    onSettingsChange('maxDaily', value)
+                                }
+                            />
+                        </Rule>
+                        <Rule
+                            title="Max bookings per client, per week"
+                            description="Stops one client filling your week."
+                            htmlFor="max_bookings_per_week"
+                        >
+                            <NumberInput
+                                id="max_bookings_per_week"
+                                value={settings?.max_bookings_per_week}
+                                suffix="per week"
+                                onChange={(value) =>
+                                    onSettingsChange(
+                                        'max_bookings_per_week',
+                                        value,
+                                    )
+                                }
+                            />
+                        </Rule>
+                        <Rule
+                            title="Max bookings per client, per month"
+                            htmlFor="max_bookings_per_month"
+                        >
+                            <NumberInput
+                                id="max_bookings_per_month"
+                                value={settings?.max_bookings_per_month}
+                                suffix="per month"
+                                onChange={(value) =>
+                                    onSettingsChange(
+                                        'max_bookings_per_month',
+                                        value,
+                                    )
+                                }
+                            />
+                        </Rule>
+                    </Group>
+
+                    {hasSubscriptions && (
+                        <Group title="Fees">
+                            <Rule
+                                title="How Proxideck charges you"
+                                description="Pay 10% per booking, or a flat subscription from the Billing page."
+                            >
+                                <div
+                                    role="radiogroup"
+                                    aria-label="Billing model"
+                                    className="flex gap-1 rounded-xl bg-muted p-1"
+                                >
+                                    {[
+                                        {
+                                            value: 'commission',
+                                            label: '10% per booking',
+                                        },
+                                        {
+                                            value: 'subscription',
+                                            label: 'Subscription',
+                                        },
+                                    ].map((option) => (
+                                        <button
+                                            key={option.value}
+                                            type="button"
+                                            role="radio"
+                                            aria-checked={
+                                                billingModel === option.value
+                                            }
+                                            onClick={() =>
+                                                onSettingsChange(
+                                                    'billing_model',
+                                                    option.value,
+                                                )
+                                            }
+                                            className={cn(
+                                                'h-[38px] rounded-[9px] px-3 text-[13px] font-bold',
+                                                billingModel === option.value
+                                                    ? 'bg-card text-foreground shadow-sm'
+                                                    : 'text-muted-foreground',
+                                            )}
+                                        >
+                                            {option.label}
+                                        </button>
+                                    ))}
+                                </div>
+                            </Rule>
+                        </Group>
+                    )}
+                </div>
+            </details>
         </div>
     );
 };

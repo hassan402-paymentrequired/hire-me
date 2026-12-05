@@ -110,7 +110,7 @@
             </td>
             <td style="padding: 12px 20px; background: #ffffff;">
                 <p style="margin: 0; font-size: 14px; font-weight: 700; color: #16a34a; font-family: 'Roboto Flex', sans-serif;">
-                    ● ₦{{ number_format($appointment->price, 2) }} refunded to your wallet
+                    ● ₦{{ number_format($appointment->price, 2) }} on its way back to the way you paid
                 </p>
                 <p style="margin: 4px 0 0; font-size: 12px; color: #66725a; font-family: 'Roboto Flex', sans-serif;">
                     Available immediately — use it to book with another provider
@@ -169,7 +169,7 @@
 
         <div class="info-box">
             <p>
-                🔄 &nbsp;Your refund is in your wallet and ready to use. Browse our marketplace
+                🔄 &nbsp;Your refund can take up to 10 working days to reach your bank. Browse our marketplace
                 to find another provider and get rebooked quickly.
             </p>
         </div>

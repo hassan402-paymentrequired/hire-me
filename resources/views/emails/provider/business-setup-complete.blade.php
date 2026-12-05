@@ -42,12 +42,12 @@
         <tr>
             <td style="padding: 20px; background: #fffbeb;">
                 <p style="margin: 0 0 12px; font-size: 15px; font-weight: 700; color: #92400e; font-family: 'Roboto Flex', sans-serif;">
-                    Your profile is live but not yet fully verified.
+                    Verify your ID so clients can find you.
                 </p>
                 <p style="margin: 0 0 16px; font-size: 14px; color: #78350f; font-family: 'Roboto Flex', sans-serif; line-height: 1.7;">
                     To receive the <strong>Verified Provider</strong> badge and build trust with clients,
-                    you need to submit a valid verification document. Verified providers appear higher
-                    in search results and are significantly more likely to receive bookings.
+                    you need to submit a valid verification document. Only verified providers
+                    appear in search.
                 </p>
 
                 <p style="margin: 0 0 10px; font-size: 13px; font-weight: 700; color: #92400e; font-family: 'Roboto Flex', sans-serif; text-transform: uppercase; letter-spacing: 0.5px;">
@@ -99,9 +99,8 @@
                     ✗ &nbsp;Unverified
                 </p>
                 <p style="margin: 0 0 6px; font-size: 12px; color: #6b7280; font-family: 'Roboto Flex', sans-serif; line-height: 1.6;">No verification badge</p>
-                <p style="margin: 0 0 6px; font-size: 12px; color: #6b7280; font-family: 'Roboto Flex', sans-serif; line-height: 1.6;">Lower in search results</p>
+                <p style="margin: 0 0 6px; font-size: 12px; color: #6b7280; font-family: 'Roboto Flex', sans-serif; line-height: 1.6;">Not shown in search</p>
                 <p style="margin: 0 0 6px; font-size: 12px; color: #6b7280; font-family: 'Roboto Flex', sans-serif; line-height: 1.6;">Limited client trust</p>
-                <p style="margin: 0; font-size: 12px; color: #6b7280; font-family: 'Roboto Flex', sans-serif; line-height: 1.6;">Standard payout timeline</p>
             </td>
 
             {{-- Verified --}}
@@ -110,9 +109,8 @@
                     ✓ &nbsp;Verified Provider
                 </p>
                 <p style="margin: 0 0 6px; font-size: 12px; color: #166534; font-family: 'Roboto Flex', sans-serif; line-height: 1.6;">Verified badge on profile</p>
-                <p style="margin: 0 0 6px; font-size: 12px; color: #166534; font-family: 'Roboto Flex', sans-serif; line-height: 1.6;">Priority in search results</p>
+                <p style="margin: 0 0 6px; font-size: 12px; color: #166534; font-family: 'Roboto Flex', sans-serif; line-height: 1.6;">Shown in search</p>
                 <p style="margin: 0 0 6px; font-size: 12px; color: #166534; font-family: 'Roboto Flex', sans-serif; line-height: 1.6;">Higher client conversion</p>
-                <p style="margin: 0; font-size: 12px; color: #166534; font-family: 'Roboto Flex', sans-serif; line-height: 1.6;">Faster payout processing</p>
             </td>
         </tr>
 

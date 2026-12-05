@@ -19,3 +19,4 @@ Schedule::job(new AutoCancelUnconfirmedAppointmentJob)->everyTwentySeconds();
 Schedule::command('app:release-funds-for-completed-appointments')->everyFifteenMinutes();
 Schedule::command('app:send-provider-subscription-reminders')->daily();
 Schedule::command('app:send-client-appointment-reminders')->everyFifteenMinutes();
+Schedule::command('app:retry-failed-booking-refunds')->hourly()->withoutOverlapping();

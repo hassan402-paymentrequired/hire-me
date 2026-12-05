@@ -16,8 +16,8 @@ class PaystackService implements PaymentGateway
 
     public function __construct()
     {
-        $this->secretKey = config('services.paystack.secret_key');
-        $this->publicKey = config('services.paystack.public_key');
+        $this->secretKey = (string) config('services.paystack.secret_key');
+        $this->publicKey = (string) config('services.paystack.public_key');
     }
 
     /**
@@ -30,7 +30,7 @@ class PaystackService implements PaymentGateway
             'Content-Type' => 'application/json',
         ])->post("{$this->baseUrl}/transaction/initialize", [
             'email' => $data['email'],
-            'amount' => $data['amount'] * 100, // Convert to kobo
+            'amount' => (int) round($data['amount'] * 100), // Convert to kobo
             'reference' => $data['reference'],
             'callback_url' => $data['callback_url'] ?? route('paystack.callback'),
             'metadata' => $data['metadata'] ?? [],
@@ -85,6 +85,30 @@ class PaystackService implements PaymentGateway
     }
 
     /**
+     * Send money back to the card or bank account it was paid from.
+     *
+     * @return array{success: bool, retryable: bool, message: string|null}
+     */
+    public function refundTransaction(string $reference, float $amount, ?string $reason = null): array
+    {
+        $response = Http::withToken($this->secretKey)
+            ->connectTimeout(10)
+            ->timeout(30)
+            ->post("{$this->baseUrl}/refund", [
+                'transaction' => $reference,
+                'amount' => (int) round($amount * 100), // Convert to kobo
+                'merchant_note' => $reason ?? 'Booking refund',
+            ]);
+
+        return [
+            'success' => $response->successful(),
+            // A clear refusal means no money moved. After a server error we can't be sure.
+            'retryable' => $response->clientError(),
+            'message' => $response->json('message'),
+        ];
+    }
+
+    /**
      * Create a transfer recipient (for withdrawals)
      */
     public function createTransferRecipient(array $data): array
@@ -128,7 +152,7 @@ class PaystackService implements PaymentGateway
             'Content-Type' => 'application/json',
         ])->post("{$this->baseUrl}/transfer", [
             'source' => 'balance',
-            'amount' => $data['amount'] * 100, // Convert to kobo
+            'amount' => (int) round($data['amount'] * 100), // Convert to kobo
             'recipient' => $data['recipient_code'],
             'reason' => $data['reason'] ?? 'Withdrawal',
             'reference' => $data['reference'],

@@ -4,8 +4,9 @@ namespace App\Jobs;
 
 use App\Models\Appointment;
 use App\Models\Service;
-use App\Models\Wallet;
 use App\Notifications\AppointmentCancelledProviderNoConfirmNotification;
+use App\Notifications\BookingPaymentDueNotification;
+use App\Services\BookingCheckoutService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,11 @@ class AutoCancelUnconfirmedAppointmentJob implements ShouldQueue
     protected const HOURS_BEFORE_START = 1;
 
     /**
+     * Repeat visits must be paid for at least this many hours before they start.
+     */
+    public const UNPAID_HOURS_BEFORE_START = 24;
+
+    /**
      * Minimum time (minutes) the provider must have had to respond before we auto-cancel.
      * Prevents cancelling appointments that were just booked (e.g. 1 hour before closing).
      */
@@ -29,12 +35,15 @@ class AutoCancelUnconfirmedAppointmentJob implements ShouldQueue
 
     public function handle(): void
     {
+        $this->cancelUnpaidVisits();
+
         $threshold = now()->addHours(self::HOURS_BEFORE_START);
         $graceCutoff = now()->subMinutes(self::MIN_GRACE_PERIOD_MINUTES);
 
         Appointment::query()
             ->with(['provider.businessProfile', 'client', 'services', 'service'])
             ->where('status', 'pending')
+            ->where(fn ($query) => $query->whereNull('escrow_status')->orWhere('escrow_status', '!=', 'pending'))
             ->where('start_time', '>', now())
             ->where('start_time', '<=', $threshold)
             ->where('created_at', '<=', $graceCutoff)
@@ -53,6 +62,34 @@ class AutoCancelUnconfirmedAppointmentJob implements ShouldQueue
             });
     }
 
+    /**
+     * Frees up slots reserved for repeat visits the client never paid for.
+     */
+    private function cancelUnpaidVisits(): void
+    {
+        Appointment::query()
+            ->with(['provider.businessProfile', 'client', 'services'])
+            ->where('status', 'pending')
+            ->where('escrow_status', 'pending')
+            ->where('start_time', '<=', now()->addHours(self::UNPAID_HOURS_BEFORE_START))
+            ->lazyById()
+            ->each(function (Appointment $appointment): void {
+                $isCancelled = DB::transaction(function () use ($appointment): bool {
+                    $locked = Appointment::lockForUpdate()->findOrFail($appointment->id);
+
+                    return $locked->status === 'pending' && $locked->isAwaitingPayment() && $appointment->update([
+                        'status' => 'cancelled',
+                        'cancelled_by' => 'system',
+                        'cancellation_reason' => 'The visit was not paid for in time.',
+                    ]);
+                });
+
+                if ($isCancelled) {
+                    $appointment->client->notify(new BookingPaymentDueNotification($appointment, isExpired: true));
+                }
+            });
+    }
+
     protected function cancelAndNotify(Appointment $appointment): void
     {
         DB::beginTransaction();
@@ -63,15 +100,10 @@ class AutoCancelUnconfirmedAppointmentJob implements ShouldQueue
                 'cancellation_reason' => 'Provider did not confirm appointment in time.',
             ]);
 
-            if ($appointment->escrow_status === 'held' && $appointment->escrow_amount > 0) {
-                $clientWallet = Wallet::firstOrCreate(['user_id' => $appointment->client_id]);
-                $clientWallet->refundEscrow(
-                    (float) $appointment->escrow_amount,
-                    $appointment,
-                    'Full refund - appointment cancelled (provider did not confirm in time)'
-                );
-                $appointment->update(['escrow_status' => 'refunded']);
-            }
+            app(BookingCheckoutService::class)->refundHeld(
+                $appointment,
+                'Full refund - provider did not confirm in time'
+            );
 
             $similarProviders = $this->findSimilarProviders($appointment, 5);
 
@@ -130,6 +162,7 @@ class AutoCancelUnconfirmedAppointmentJob implements ShouldQueue
                 ? $provider->services->whereIn('category_id', $categoryIds)
                 : $provider->services;
             $minPrice = $services->min('price');
+
             return [
                 'id' => $provider->id,
                 'name' => $bp->business_name ?? $provider->name,

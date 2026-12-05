@@ -118,7 +118,7 @@
             </td>
             <td style="padding: 12px 20px; background: #ffffff;">
                 <p style="margin: 0 0 2px; font-size: 14px; font-weight: 700; color: #1a1d16; font-family: 'Roboto Flex', sans-serif;">Go live as a Verified Provider</p>
-                <p style="margin: 0; font-size: 12px; color: #66725a; font-family: 'Roboto Flex', sans-serif;">Once approved, your verified badge goes live and you'll appear higher in search results</p>
+                <p style="margin: 0; font-size: 12px; color: #66725a; font-family: 'Roboto Flex', sans-serif;">Once approved, your verified badge goes live and clients can find you in search</p>
             </td>
         </tr>
 
@@ -139,8 +139,8 @@
 
     <div class="email-content">
         <p>
-            Your profile is currently visible but will display as <strong>unverified</strong> until
-            the review is complete. We'll be in touch within 1–2 business days.
+            Clients can open your booking page from its link now. It will show up in search
+            once the review is complete. We'll be in touch within 1–2 business days.
             If you have any questions in the meantime, don't hesitate to reach out.
         </p>
     </div>
