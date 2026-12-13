@@ -7,7 +7,7 @@ import AuthLayout from '@/layouts/auth-layout';
 import { logout } from '@/routes';
 import { send } from '@/routes/verification';
 import { Form, Head, useForm, usePage } from '@inertiajs/react';
-import { Mail, CheckCircle2, ArrowRight } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 
 export default function VerifyEmail({ status }: { status?: string }) {
     const { auth } = usePage().props as any;
@@ -16,7 +16,7 @@ export default function VerifyEmail({ status }: { status?: string }) {
 
     return (
         <AuthLayout
-            title="Verify your email address"
+            title="Check your email."
             description={`We've sent a 6-digit verification code to ${userEmail}. Enter it below to continue.`}
         >
             <Head title="Email verification" />

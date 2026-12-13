@@ -15,6 +15,17 @@ it('shows the become provider page to users without a business', function () {
             ->where('hasStartedOnboarding', false));
 });
 
+it('tells the become provider page whether online payments are on', function (bool $hasOnlinePayments) {
+    config(['features.online_payments' => $hasOnlinePayments]);
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('become-provider'))
+        ->assertSuccessful()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('provider/become-provider')
+            ->where('features.online_payments', $hasOnlinePayments));
+})->with([true, false]);
+
 it('sends users to onboarding when they start setup', function () {
     $user = User::factory()->create();
 

@@ -23,6 +23,8 @@ class WithdrawalController extends Controller
 
     public function index()
     {
+        abort_unless(config('features.online_payments'), 404);
+
         $user = auth()->user();
         $wallet = Wallet::firstOrCreate(['user_id' => $user->id]);
 
@@ -81,6 +83,7 @@ class WithdrawalController extends Controller
 
     public function createRecipient(Request $request)
     {
+        abort_unless(config('features.online_payments'), 404);
         abort_unless(config('services.payengine.provider') !== 'payengine', 404);
 
         $request->validate([
@@ -127,6 +130,7 @@ class WithdrawalController extends Controller
 
     public function withdraw(Request $request, WithdrawalService $withdrawals)
     {
+        abort_unless(config('features.online_payments'), 404);
         abort_unless(config('services.payengine.provider') !== 'payengine', 404);
 
         $validated = $request->validate([

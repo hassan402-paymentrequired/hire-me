@@ -194,7 +194,7 @@ class OnboardingController extends Controller
         }
 
         if ($user->businessProfile->has_onboarded) {
-            return to_route('business.dashboard')->with('error-toast', 'You. already have a business profile.');
+            return to_route('business.dashboard')->with('error-toast', 'You already have a business profile.');
         }
 
         $existingHours = WorkHour::where('provider_id', $user->id)->get();
@@ -294,11 +294,12 @@ class OnboardingController extends Controller
         $user = auth_user();
 
         if (! $user->businessProfile) {
-            return to_route('home')->with('error-toast', 'You. already have a business profile.');
+            return to_route('onboarding.business-profile')
+                ->with('error-toast', 'Please create your business profile before adding services.');
         }
 
         if ($user->businessProfile->has_onboarded) {
-            return to_route('business.dashboard')->with('error-toast', 'You. already have a business profile.');
+            return to_route('business.dashboard')->with('error-toast', 'You already have a business profile.');
         }
 
         $businessCategory = null;

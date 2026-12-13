@@ -56,6 +56,7 @@ export function AppSidebar() {
     const isOwner = auth.user?.has_provider_setup ?? false;
     const subscriptionsEnabled = features?.subscriptions ?? false;
     const providerWidgetEnabled = features?.provider_widget ?? false;
+    const onlinePaymentsEnabled = features?.online_payments ?? true;
 
     const mainNavItems: any[] = useMemo(
         () => [
@@ -115,7 +116,7 @@ export function AppSidebar() {
                         icon: TeamIcon,
                         isLocked: false,
                     },
-                    ...(isOwner
+                    ...(isOwner && onlinePaymentsEnabled
                         ? [
                               {
                                   title: 'Earnings',
@@ -152,7 +153,12 @@ export function AppSidebar() {
                 ],
             },
         ],
-        [isOwner, providerWidgetEnabled, subscriptionsEnabled],
+        [
+            isOwner,
+            onlinePaymentsEnabled,
+            providerWidgetEnabled,
+            subscriptionsEnabled,
+        ],
     );
 
     return (

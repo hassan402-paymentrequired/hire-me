@@ -51,7 +51,7 @@ function TimeSelect({
             error={error}
             searchable={false}
             size="sm"
-            className="w-[136px]"
+            className="w-[120px] sm:w-[136px]"
             triggerClassName="min-h-11 rounded-[10px] font-semibold"
             placeholder={label}
             ariaLabel={label}
@@ -79,7 +79,7 @@ export default function DayScheduleRow({
     return (
         <div
             className={cn(
-                'flex flex-wrap items-start gap-x-5 gap-y-4 px-[22px] py-[18px]',
+                'flex flex-wrap items-start gap-x-5 gap-y-3 px-4 py-4 sm:px-[22px]',
                 !isOpen && 'bg-muted/40',
             )}
         >
@@ -106,7 +106,7 @@ export default function DayScheduleRow({
                 </button>
                 <span
                     className={cn(
-                        'font-[Sora] text-[15px] font-semibold',
+                        'text-[15px] font-semibold',
                         isOpen ? 'text-foreground' : 'text-muted-foreground',
                     )}
                 >
@@ -116,7 +116,7 @@ export default function DayScheduleRow({
 
             {isOpen && shift ? (
                 <div className="flex flex-[1_1_360px] flex-col gap-2.5">
-                    <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
                         <TimeSelect
                             value={shift.start}
                             label={`${day} opens`}
@@ -136,82 +136,87 @@ export default function DayScheduleRow({
                             }
                             error={errorFor('end')}
                         />
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                        {(shift.breaks ?? []).map((breakTime, breakIndex) => (
-                            <div
-                                key={breakIndex}
-                                className="flex items-center gap-1.5 rounded-full border border-dashed border-[#0E3B2E]/20 bg-muted/60 py-1 pr-1 pl-3 dark:border-white/15"
-                            >
-                                <span className="text-xs font-bold text-muted-foreground">
-                                    Break
-                                </span>
-                                <AppSelect
-                                    value={breakTime.start}
-                                    ariaLabel={`${day} break ${breakIndex + 1} start`}
-                                    onChange={(value) =>
-                                        onBreakChange(
-                                            day,
-                                            shiftIndex,
-                                            breakIndex,
-                                            'start',
-                                            value,
-                                        )
-                                    }
-                                    options={timeOptions}
-                                    searchable={false}
-                                    size="sm"
-                                    triggerClassName="h-7 min-h-7 w-[104px] gap-1 border-0 bg-transparent px-1.5 text-xs font-bold hover:bg-card"
-                                />
-                                <span className="text-xs text-muted-foreground">
-                                    –
-                                </span>
-                                <AppSelect
-                                    value={breakTime.end}
-                                    ariaLabel={`${day} break ${breakIndex + 1} end`}
-                                    onChange={(value) =>
-                                        onBreakChange(
-                                            day,
-                                            shiftIndex,
-                                            breakIndex,
-                                            'end',
-                                            value,
-                                        )
-                                    }
-                                    options={timeOptions}
-                                    searchable={false}
-                                    size="sm"
-                                    triggerClassName="h-7 min-h-7 w-[104px] gap-1 border-0 bg-transparent px-1.5 text-xs font-bold hover:bg-card"
-                                />
-                                <button
-                                    type="button"
-                                    aria-label={`Remove ${day} break ${breakIndex + 1}`}
-                                    onClick={() =>
-                                        onRemoveBreak(
-                                            day,
-                                            shiftIndex,
-                                            breakIndex,
-                                        )
-                                    }
-                                    className="flex size-7 items-center justify-center rounded-full text-muted-foreground hover:bg-card hover:text-foreground"
-                                >
-                                    <KeenIcon
-                                        name="cross-circle"
-                                        className="text-sm"
-                                    />
-                                </button>
-                            </div>
-                        ))}
                         <button
                             type="button"
                             onClick={() => onAddBreak(day, shiftIndex)}
-                            className="flex h-8 items-center gap-1 rounded-full px-2.5 text-xs font-bold text-[#0E3B2E] hover:bg-[#E6F4EC] dark:text-[#C8F169] dark:hover:bg-[#0E3B2E]"
+                            aria-label={`Add a break on ${day}`}
+                            className="flex size-9 items-center justify-center gap-1 rounded-full bg-[#E6F4EC] text-xs font-bold text-[#0E3B2E] hover:bg-[#E6F4EC] sm:w-auto sm:bg-transparent sm:px-3 dark:text-[#C8F169] dark:hover:bg-[#0E3B2E]"
                         >
                             <KeenIcon name="plus" className="text-xs" />
-                            Add break
+                            <span className="hidden sm:inline">Break</span>
                         </button>
                     </div>
+
+                    {(shift.breaks ?? []).length > 0 && (
+                        <div className="flex flex-wrap items-center gap-2">
+                            {(shift.breaks ?? []).map(
+                                (breakTime, breakIndex) => (
+                                    <div
+                                        key={breakIndex}
+                                        className="flex items-center gap-1.5 rounded-full border border-dashed border-[#0E3B2E]/20 bg-muted/60 py-1 pr-1 pl-3 dark:border-white/15"
+                                    >
+                                        <span className="text-xs font-bold text-muted-foreground">
+                                            Break
+                                        </span>
+                                        <AppSelect
+                                            value={breakTime.start}
+                                            ariaLabel={`${day} break ${breakIndex + 1} start`}
+                                            onChange={(value) =>
+                                                onBreakChange(
+                                                    day,
+                                                    shiftIndex,
+                                                    breakIndex,
+                                                    'start',
+                                                    value,
+                                                )
+                                            }
+                                            options={timeOptions}
+                                            searchable={false}
+                                            size="sm"
+                                            triggerClassName="h-7 min-h-7 w-[104px] gap-1 border-0 bg-transparent px-1.5 text-xs font-bold hover:bg-card"
+                                        />
+                                        <span className="text-xs text-muted-foreground">
+                                            –
+                                        </span>
+                                        <AppSelect
+                                            value={breakTime.end}
+                                            ariaLabel={`${day} break ${breakIndex + 1} end`}
+                                            onChange={(value) =>
+                                                onBreakChange(
+                                                    day,
+                                                    shiftIndex,
+                                                    breakIndex,
+                                                    'end',
+                                                    value,
+                                                )
+                                            }
+                                            options={timeOptions}
+                                            searchable={false}
+                                            size="sm"
+                                            triggerClassName="h-7 min-h-7 w-[104px] gap-1 border-0 bg-transparent px-1.5 text-xs font-bold hover:bg-card"
+                                        />
+                                        <button
+                                            type="button"
+                                            aria-label={`Remove ${day} break ${breakIndex + 1}`}
+                                            onClick={() =>
+                                                onRemoveBreak(
+                                                    day,
+                                                    shiftIndex,
+                                                    breakIndex,
+                                                )
+                                            }
+                                            className="flex size-7 items-center justify-center rounded-full text-muted-foreground hover:bg-card hover:text-foreground"
+                                        >
+                                            <KeenIcon
+                                                name="cross-circle"
+                                                className="text-sm"
+                                            />
+                                        </button>
+                                    </div>
+                                ),
+                            )}
+                        </div>
+                    )}
                 </div>
             ) : (
                 <div className="flex min-h-11 flex-[1_1_360px] items-center">

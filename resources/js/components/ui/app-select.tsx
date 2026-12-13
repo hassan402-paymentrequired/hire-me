@@ -203,7 +203,7 @@ export function AppSelect(props: AppSelectProps) {
     return (
         <div className={cn('flex flex-col gap-2', className)}>
             {label && (
-                <label htmlFor={id} className={cn('text-[13px] font-bold', error ? 'text-destructive' : 'text-foreground')}>
+                <label htmlFor={id} data-slot="label" className={cn('text-[13px] font-bold', error ? 'text-destructive' : 'text-foreground')}>
                     {label}
                     {required && <span className="ml-0.5 text-destructive">*</span>}
                 </label>
@@ -215,6 +215,7 @@ export function AppSelect(props: AppSelectProps) {
                         id={id}
                         type="button"
                         role="combobox"
+                        data-slot="app-select-trigger"
                         aria-label={ariaLabel}
                         aria-expanded={open}
                         aria-controls={listId}

@@ -14,10 +14,10 @@ import AuthLayout from '@/layouts/auth-layout';
 export default function ForgotPassword({ status }: { status?: string }) {
     return (
         <AuthLayout
-            title="Forgot password"
-            description="Enter your email to receive a password reset link"
+            title="Forgot password?"
+            description="No stress. Enter your email and we’ll send you a link to set a new one."
         >
-            <Head title="Forgot password" />
+            <Head title="Forgot password?" />
 
             {status && (
                 <div className="mb-4 text-center text-sm font-medium text-green-600">

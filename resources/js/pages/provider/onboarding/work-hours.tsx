@@ -230,14 +230,17 @@ export default function WorkHours({ schedule }: WorkHoursProps) {
         >
             <div className="space-y-4">
                 {/* ── Heading ── */}
-                <div className="flex w-full items-center justify-between">
+                <div className="flex w-full items-start justify-between gap-4">
                     <div>
-                        <h2 className="text-2xl font-bold tracking-tight">
-                            Set your availability
-                        </h2>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            Configure your working hours for each day. You can
-                            always update this later.
+                        <span className="text-sm font-bold text-leaf dark:text-lime">
+                            Step 2 · Work hours
+                        </span>
+                        <h1 className="mt-1 font-display text-[34px] leading-[0.95] text-forest uppercase sm:text-5xl dark:text-white">
+                            Set your hours
+                        </h1>
+                        <p className="mt-3 max-w-md text-[15px] leading-relaxed text-muted-foreground">
+                            Clients can only book you inside these hours. You
+                            can change them any time.
                         </p>
                     </div>
 
@@ -245,7 +248,7 @@ export default function WorkHours({ schedule }: WorkHoursProps) {
                         <button
                             type="button"
                             onClick={skip}
-                            className="text-sm text-muted-foreground underline underline-offset-2 transition-colors hover:text-foreground"
+                            className="text-sm whitespace-nowrap text-muted-foreground underline underline-offset-2 transition-colors hover:text-foreground"
                         >
                             Skip for now
                         </button>
@@ -265,9 +268,9 @@ export default function WorkHours({ schedule }: WorkHoursProps) {
 
                 <form onSubmit={submit} className="space-y-3">
                     {/* ── Apply to all shortcut ── */}
-                    <div className="flex items-center justify-between py-1">
-                        <p className="text-xs text-muted-foreground">
-                            Mon–Fri open · Sat–Sun closed by default
+                    <div className="flex items-center justify-between gap-3 pt-2">
+                        <p className="text-sm font-bold text-ink dark:text-white">
+                            Your week
                         </p>
 
                         <TooltipProvider delayDuration={200}>
@@ -278,12 +281,12 @@ export default function WorkHours({ schedule }: WorkHoursProps) {
                                         variant="outline"
                                         size="sm"
                                         onClick={handleApplyToAll}
-                                        className="h-7 shrink-0 gap-1.5 text-xs"
+                                        className="h-8 shrink-0 gap-1.5 rounded-full border-line px-3.5 text-xs font-semibold"
                                     >
                                         <Copy className="h-3 w-3" />
                                         {applyAllFeedback
-                                            ? '✓ Applied!'
-                                            : 'Apply Monday to all open days'}
+                                            ? 'Copied!'
+                                            : 'Copy Monday to all days'}
                                     </Button>
                                 </TooltipTrigger>
                                 <TooltipContent
@@ -298,7 +301,7 @@ export default function WorkHours({ schedule }: WorkHoursProps) {
                     </div>
 
                     {/* ── Day rows ── */}
-                    <div className="space-y-2">
+                    <div className="divide-y divide-line overflow-hidden rounded-[24px] border border-line bg-white dark:divide-white/10 dark:border-white/10 dark:bg-card">
                         {DAYS.map((day) => (
                             <DayScheduleRow
                                 key={day}

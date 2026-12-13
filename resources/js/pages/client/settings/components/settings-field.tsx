@@ -2,17 +2,17 @@ import { cn } from '@/lib/utils';
 import { type ReactNode } from 'react';
 
 export const settingsInputClass =
-    'h-[50px] w-full rounded-xl border border-[#0E3B2E]/15 bg-white px-4 text-[15px] text-ink outline-none transition-colors placeholder:text-sage hover:border-[#0E3B2E]/30 focus:border-[#0E3B2E] focus-visible:ring-[3px] focus-visible:ring-[#C8F169]/60 aria-invalid:border-red-500 disabled:cursor-not-allowed disabled:bg-paper';
+    'h-[50px] w-full rounded-2xl border border-line bg-paper px-4 text-[15px] text-ink caret-forest outline-none transition placeholder:text-moss/70 hover:border-sage focus:border-forest focus:bg-white focus-visible:ring-4 focus-visible:ring-lime/45 aria-invalid:border-red-500 aria-invalid:bg-white disabled:cursor-not-allowed disabled:opacity-60';
 
 /** Extra classes that make AppSelect's trigger match settingsInputClass. */
 export const settingsSelectTriggerClass =
-    'min-h-[50px] rounded-xl bg-white px-4 text-[15px] text-ink';
+    'min-h-[50px] rounded-2xl border-line bg-paper px-4 text-[15px] text-ink';
 
 export const settingsDangerButtonClass =
     'inline-flex h-12 items-center justify-center gap-2 rounded-full border border-red-200 bg-white px-6 text-[15px] font-semibold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50';
 
 export const settingsPrimaryButtonClass =
-    'inline-flex h-12 items-center justify-center gap-2 rounded-full bg-forest px-6 text-[15px] font-bold text-white transition hover:bg-forest-deep disabled:cursor-not-allowed disabled:bg-forest/40';
+    'inline-flex h-12 items-center justify-center gap-2 rounded-full bg-lime px-6 text-[15px] font-bold text-forest transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50';
 
 export const settingsOutlineButtonClass =
     'inline-flex h-12 items-center justify-center gap-2 rounded-full border border-line bg-white px-6 text-[15px] font-semibold text-ink transition hover:bg-paper disabled:cursor-not-allowed disabled:opacity-50';

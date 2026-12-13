@@ -7,7 +7,6 @@ import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 import AuthLayout from '@/layouts/auth-layout';
 import { login, register } from '@/routes';
@@ -78,11 +77,11 @@ export default function Register({
 
     return (
         <AuthLayout
-            title="Create an account"
+            title="Join Proxideck."
             description={
                 invitationToken
                     ? `Complete your registration to join ${invitationBusinessName || 'this provider'} as staff.`
-                    : 'Enter your details below to create your account'
+                    : 'Book trusted pros near you, see real prices and keep every appointment in one place.'
             }
         >
             <Head title="Register" />
@@ -107,15 +106,10 @@ export default function Register({
                 Continue with Google
             </Button>
 
-            <div className="relative my-4">
-                <div className="absolute inset-0 flex items-center">
-                    <Separator />
-                </div>
-                <div className="relative flex justify-center text-xs uppercase">
-                    <span className="bg-background px-2 text-muted-foreground">
-                        Or continue with email
-                    </span>
-                </div>
+            <div className="my-5 flex items-center gap-3 text-sm text-moss">
+                <span className="h-px flex-1 bg-line" />
+                or use your email
+                <span className="h-px flex-1 bg-line" />
             </div>
 
             <form onSubmit={submit} className="flex flex-col gap-4 sm:gap-5">
@@ -135,7 +129,7 @@ export default function Register({
                         <Label htmlFor="name" className="text-sm font-medium">Name</Label>
                         <div className="relative">
                             <div className="pointer-events-none absolute inset-y-0 left-0 z-10 flex items-center pl-3 text-muted-foreground">
-                                <KeenIcon name="security-user" className="text-sm" />
+                                <KeenIcon name="user" className="text-sm" />
                             </div>
                             <Input
                                 id="name"
@@ -159,7 +153,7 @@ export default function Register({
                         <Label htmlFor="email" className="text-sm font-medium">Email address</Label>
                         <div className="relative">
                             <div className="pointer-events-none absolute inset-y-0 left-0 z-10 flex items-center pl-3 text-muted-foreground">
-                                <KeenIcon name="messages" className="text-sm" />
+                                <KeenIcon name="sms" className="text-sm" />
                             </div>
                             <Input
                                 id="email"

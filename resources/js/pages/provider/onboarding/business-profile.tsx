@@ -59,7 +59,7 @@ function FormSection({
     return (
         <section className="grid gap-5 border-t border-line pt-8 first:border-t-0 first:pt-0 lg:grid-cols-[220px_1fr] lg:gap-10 dark:border-white/10">
             <div>
-                <h2 className="font-['Sora'] text-base font-bold">{title}</h2>
+                <h2 className="text-base font-bold">{title}</h2>
                 <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
                     {description}
                 </p>
@@ -70,7 +70,6 @@ function FormSection({
 }
 
 type AddressMode = 'autocomplete' | 'manual' | 'map';
-type AddressAutocompleteUi = 'new' | 'legacy';
 
 const mapContainerStyle = { width: '100%', height: 'min(400px, 55dvh)' };
 const defaultCenter = { lat: 6.5244, lng: 3.3792 };
@@ -94,9 +93,11 @@ export default function BusinessProfile({
         longitude: businessProfile?.longitude ?? null,
     });
 
-    const { map_enabled } = usePage().props;
-
     const googleMapsApiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
+
+    /** Address search needs both the map switch and a Maps key; otherwise use a plain field. */
+    const isMapEnabled =
+        Boolean(usePage().props.map_enabled) && Boolean(googleMapsApiKey);
 
     // ── useJsApiLoader is idempotent — won't re-inject the script on remount ──
     const { isLoaded } = useJsApiLoader({
@@ -110,14 +111,10 @@ export default function BusinessProfile({
     const inputRef = useRef<HTMLInputElement | null>(null);
     const geocoderRef = useRef<google.maps.Geocoder | null>(null);
     const imageInputRef = useRef<HTMLInputElement | null>(null);
-    const placeAutocompleteContainerRef = useRef<HTMLDivElement | null>(null);
-    const placeAutocompleteElRef = useRef<HTMLElement | null>(null);
 
     const [imagePreviews, setImagePreviews] = useState<string[]>(
         businessProfile?.images?.map((img) => img.image_path) || [],
     );
-    const [addressAutocompleteUi, setAddressAutocompleteUi] =
-        useState<AddressAutocompleteUi>('legacy');
     const [addressDraft, setAddressDraft] = useState(
         businessProfile?.address || '',
     );
@@ -142,7 +139,6 @@ export default function BusinessProfile({
         null,
     );
     const [mapPickedLabel, setMapPickedLabel] = useState<string | null>(null);
-    const [autocompleteResetKey, setAutocompleteResetKey] = useState(0);
 
     const advancedMarkerRef = useRef<any>(null);
     const advancedMarkerListenerRef = useRef<any>(null);
@@ -227,76 +223,9 @@ export default function BusinessProfile({
                 setGoogleResolved(true);
                 setShowFallbackHint(false);
                 setAddressMode('autocomplete');
-                // Force the new PlaceAutocompleteElement to remount with the
-                // resolved value (Web Components don't react to setData).
-                setAutocompleteResetKey((k) => k + 1);
                 return true;
             }
             return false;
-        },
-        [setData],
-    );
-
-    const fillAddressFromNewPlace = useCallback(
-        (place: any) => {
-            const components = Array.isArray(place?.addressComponents)
-                ? place.addressComponents
-                : [];
-            if (!components.length) return false;
-            let city = '';
-            let state = '';
-            let zipCode = '';
-            components.forEach((component: any) => {
-                const types: string[] = component?.types || [];
-                const longName =
-                    component?.longText ?? component?.long_name ?? '';
-                const shortName =
-                    component?.shortText ?? component?.short_name ?? longName;
-                if (!city) {
-                    if (types.includes('locality')) city = longName;
-                    else if (
-                        types.includes('sublocality') ||
-                        types.includes('sublocality_level_1')
-                    )
-                        city = longName;
-                    else if (types.includes('administrative_area_level_2'))
-                        city = longName;
-                }
-                if (!state && types.includes('administrative_area_level_1'))
-                    state = shortName || longName;
-                if (!zipCode && types.includes('postal_code'))
-                    zipCode = longName;
-            });
-            const formattedAddress =
-                place?.formattedAddress || place?.formatted_address;
-            if (!formattedAddress) return false;
-            const loc = place?.location;
-            const lat =
-                typeof loc?.lat === 'function'
-                    ? loc.lat()
-                    : typeof loc?.lat === 'number'
-                      ? loc.lat
-                      : null;
-            const lng =
-                typeof loc?.lng === 'function'
-                    ? loc.lng()
-                    : typeof loc?.lng === 'number'
-                      ? loc.lng
-                      : null;
-            setData((prev: typeof data) => ({
-                ...prev,
-                address: formattedAddress,
-                city: city || prev.city,
-                state: state || prev.state,
-                zip_code: zipCode || prev.zip_code,
-                latitude: lat,
-                longitude: lng,
-            }));
-            setAddressDraft(formattedAddress);
-            setGoogleResolved(true);
-            setShowFallbackHint(false);
-            setAddressMode('autocomplete');
-            return true;
         },
         [setData],
     );
@@ -340,110 +269,9 @@ export default function BusinessProfile({
     useEffect(() => {
         if (!isLoaded || !window.google?.maps) return;
 
-        let isActive = true;
-        let newElCleanup: (() => void) | null = null;
-
-        const trySetupNewAutocomplete = async () => {
-            try {
-                const g = window.google;
-                const container = placeAutocompleteContainerRef.current;
-                if (!container || placeAutocompleteElRef.current) return false;
-
-                const placesLib = g.maps.importLibrary
-                    ? ((await g.maps.importLibrary('places')) as any)
-                    : null;
-
-                const PlaceAutocompleteElement =
-                    placesLib?.PlaceAutocompleteElement ||
-                    g.maps.places?.PlaceAutocompleteElement;
-
-                if (!PlaceAutocompleteElement) return false;
-
-                const el: any = new PlaceAutocompleteElement();
-                el.value = data.address;
-                el.placeholder = 'Start typing your address...';
-                el.style.width = '100%';
-                el.style.colorScheme = 'only light';
-                el.style.backgroundColor = 'transparent';
-                el.style.border = '0';
-
-                const onSelect = async (ev: any) => {
-                    try {
-                        const prediction = ev?.placePrediction;
-                        if (!prediction) return;
-                        const place = await prediction.toPlace();
-                        await place.fetchFields({
-                            fields: [
-                                'formattedAddress',
-                                'location',
-                                'addressComponents',
-                            ],
-                        });
-                        if (!isActive) return;
-                        const resolved = fillAddressFromNewPlace(place);
-                        if (!resolved) setShowFallbackHint(true);
-                        setAddressDraft(
-                            place?.formattedAddress ||
-                                place?.formatted_address ||
-                                '',
-                        );
-                    } catch {
-                        if (!isActive) return;
-                        setShowFallbackHint(true);
-                    }
-                };
-
-                const onTyping = () => {
-                    try {
-                        const next = String((el as any).value ?? '');
-                        if (next) {
-                            addressTypedRef.current = true;
-                            setGoogleResolved(false);
-                            setAddressDraft(next);
-                            scheduleFallbackHint(next);
-                        }
-                    } catch {
-                        /* ignore */
-                    }
-                };
-
-                el.addEventListener('gmp-select', onSelect);
-                el.addEventListener('gmp-placeselect', onSelect);
-                el.addEventListener('input', onTyping);
-                el.addEventListener('change', onTyping);
-                container.replaceChildren(el);
-                placeAutocompleteElRef.current = el as HTMLElement;
-
-                newElCleanup = () => {
-                    el.removeEventListener('gmp-select', onSelect);
-                    el.removeEventListener('gmp-placeselect', onSelect);
-                    el.removeEventListener('input', onTyping);
-                    el.removeEventListener('change', onTyping);
-                };
-
-                return true;
-            } catch {
-                return false;
-            }
-        };
-
-        const setup = async () => {
-            const didSetupNew = await trySetupNewAutocomplete();
-            if (!isActive) return;
-
-            if (didSetupNew) {
-                setAddressAutocompleteUi('new');
-                if (autocompleteRef.current) {
-                    window.google?.maps?.event?.clearInstanceListeners?.(
-                        autocompleteRef.current,
-                    );
-                    autocompleteRef.current = null;
-                }
-                return;
-            }
-
-            // Legacy autocomplete fallback
-            setAddressAutocompleteUi('legacy');
+        const setup = () => {
+            // Google's PlaceAutocompleteElement opens a full-screen, unstyled
+            // overlay on phones, so attach the classic Autocomplete to our input.
             if (
                 inputRef.current &&
                 !autocompleteRef.current &&
@@ -468,9 +296,6 @@ export default function BusinessProfile({
         setup();
 
         return () => {
-            isActive = false;
-            if (newElCleanup) newElCleanup();
-            placeAutocompleteElRef.current = null;
             if (autocompleteRef.current) {
                 window.google?.maps?.event?.clearInstanceListeners?.(
                     autocompleteRef.current,
@@ -483,9 +308,6 @@ export default function BusinessProfile({
     }, [
         isLoaded,
         onPlaceChanged,
-        fillAddressFromNewPlace,
-        scheduleFallbackHint,
-        autocompleteResetKey,
     ]);
 
     // ─── Map Picker ───────────────────────────────────────────────────────────────
@@ -846,7 +668,7 @@ export default function BusinessProfile({
                     <span className="text-sm font-bold text-leaf dark:text-lime">
                         Step 1 · Business profile
                     </span>
-                    <h1 className="font-['Sora'] text-3xl leading-tight font-bold tracking-tight sm:text-4xl">
+                    <h1 className="font-display text-[34px] leading-[0.95] text-forest uppercase sm:text-5xl dark:text-white">
                         Tell clients who you are
                     </h1>
                     <p className="max-w-xl text-[15px] leading-relaxed text-muted-foreground">
@@ -889,7 +711,7 @@ export default function BusinessProfile({
                                     <div className="flex size-14 items-center justify-center rounded-2xl bg-forest text-lime">
                                         <ImagePlus className="size-6" />
                                     </div>
-                                    <div className="font-['Sora'] text-base font-bold">
+                                    <div className="text-base font-bold">
                                         Add photos of your work or space
                                     </div>
                                     <div className="max-w-sm text-sm text-muted-foreground">
@@ -1000,6 +822,7 @@ export default function BusinessProfile({
                             </div>
 
                             <SearchableSelect
+                                className="gap-1.5"
                                 label="Business Category"
                                 required={true}
                                 options={categories}
@@ -1057,7 +880,7 @@ export default function BusinessProfile({
                                         </span>
                                     )}
 
-                                    {isManualMode && !googleResolved && (
+                                    {isMapEnabled && isManualMode && !googleResolved && (
                                         <button
                                             type="button"
                                             onClick={() => {
@@ -1072,41 +895,16 @@ export default function BusinessProfile({
                                 </div>
 
                                 {/* Address input */}
-                                {map_enabled ? (
+                                {isMapEnabled ? (
                                     <div className="relative">
                                         <MapPin
                                             className={cn(
-                                                'pointer-events-none absolute top-1/2 left-3 z-10 h-4 w-4 -translate-y-1/2 transition-colors',
+                                                'pointer-events-none absolute top-1/2 left-4 z-10 h-4 w-4 -translate-y-1/2 transition-colors',
                                                 googleResolved
                                                     ? 'text-leaf dark:text-lime'
                                                     : 'text-muted-foreground',
                                             )}
                                         />
-
-                                        {/* New PlaceAutocompleteElement container */}
-                                        <div
-                                            className={cn(
-                                                'flex h-10 items-center rounded-md border bg-background pr-3 pl-9',
-                                                googleResolved &&
-                                                    'border-leaf focus-visible:ring-leaf/30 dark:border-lime dark:focus-visible:ring-lime/30',
-                                                (!isLoaded ||
-                                                    addressAutocompleteUi !==
-                                                        'new') &&
-                                                    'hidden',
-                                            )}
-                                            style={{
-                                                colorScheme: 'only light',
-                                            }}
-                                        >
-                                            <div
-                                                ref={
-                                                    placeAutocompleteContainerRef
-                                                }
-                                                className="w-full"
-                                            />
-                                        </div>
-
-                                        {/* Legacy autocomplete / no-Maps fallback */}
 
                                         <Input
                                             ref={inputRef}
@@ -1124,27 +922,30 @@ export default function BusinessProfile({
                                             }
                                             autoComplete="off"
                                             className={cn(
-                                                'h-10 pr-4 pl-9',
+                                                'pr-4 pl-10',
                                                 googleResolved &&
                                                     'border-leaf focus-visible:ring-leaf/30 dark:border-lime dark:focus-visible:ring-lime/30',
-                                                isLoaded &&
-                                                    addressAutocompleteUi ===
-                                                        'new' &&
-                                                    'hidden',
                                             )}
                                         />
                                     </div>
                                 ) : (
-                                    <Input
-                                        type="text"
-                                        value={data.address}
-                                        onChange={(e) =>
-                                            setData('address', e.target.value)
-                                        }
-                                        placeholder="Start typing your address?"
-                                        required
-                                        className="h-10"
-                                    />
+                                    <div className="relative">
+                                        <MapPin className="pointer-events-none absolute top-1/2 left-4 z-10 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                                        <Input
+                                            type="text"
+                                            value={data.address}
+                                            onChange={(e) =>
+                                                setData(
+                                                    'address',
+                                                    e.target.value,
+                                                )
+                                            }
+                                            placeholder="e.g. 12 Admiralty Way, Lekki"
+                                            autoComplete="street-address"
+                                            required
+                                            className="pl-10"
+                                        />
+                                    </div>
                                 )}
 
                                 {errors.address && (
@@ -1155,7 +956,7 @@ export default function BusinessProfile({
                             </div>
 
                             {/* ── Fallback hint ──────────────────────────────────────── */}
-                            {shouldShowFallbackActions && !isManualMode && (
+                            {isMapEnabled && shouldShowFallbackActions && !isManualMode && (
                                 <Alert className="border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-800 dark:bg-amber-950/20">
                                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
                                     <AlertDescription className="ml-2 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
@@ -1200,7 +1001,7 @@ export default function BusinessProfile({
                                     'grid grid-cols-1 gap-3 overflow-hidden transition-all duration-300 ease-in-out md:grid-cols-2',
                                     isManualMode ||
                                         googleResolved ||
-                                        !map_enabled
+                                        !isMapEnabled
                                         ? 'max-h-40 opacity-100'
                                         : 'pointer-events-none max-h-0 opacity-0',
                                 )}
@@ -1294,7 +1095,7 @@ export default function BusinessProfile({
                         <button
                             type="submit"
                             disabled={processing}
-                            className="flex h-12 items-center justify-center gap-2 rounded-full bg-forest px-6 font-bold text-white transition hover:bg-forest-deep disabled:opacity-70 dark:bg-lime dark:text-forest dark:hover:brightness-95"
+                            className="flex h-12 items-center justify-center gap-2 rounded-full bg-lime px-6 font-bold text-forest transition hover:brightness-105 disabled:opacity-70"
                         >
                             {processing && <Spinner className="size-4" />}
                             Continue to work hours

@@ -72,3 +72,9 @@ it('keeps the provider’s own choice for when payments come back', function () 
 it('drops the old auto release setting', function () {
     expect(ProviderSettings::resolve(['auto_release_payment' => true]))->not->toHaveKey('auto_release_payment');
 });
+
+it('hides the provider earnings and payouts while they are off', function () {
+    $this->actingAs($this->provider)->get(route('wallet.withdraw.index'))->assertNotFound();
+    $this->actingAs($this->provider)->post(route('wallet.withdraw.create'), ['amount' => 5000])->assertNotFound();
+    $this->actingAs($this->provider)->post(route('wallet.withdraw.recipient'), [])->assertNotFound();
+});

@@ -20,7 +20,7 @@ export default function GuestLayout({
     return (
         <div className="flex min-h-screen flex-col bg-white font-heading text-ink">
             {nav === 'light' && <SiteNav />}
-            <main className="relative z-10 flex-1 overflow-clip rounded-b-[32px] bg-white sm:rounded-b-[44px]">
+            <main className="relative z-10 min-h-svh flex-1 overflow-clip rounded-b-[32px] bg-white sm:rounded-b-[44px]">
                 {children}
             </main>
             <SiteFooter />

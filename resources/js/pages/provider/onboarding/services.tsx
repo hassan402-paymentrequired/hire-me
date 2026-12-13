@@ -108,12 +108,14 @@ export default function Services({
         >
             <Dialog open={categoryModalOpen} onOpenChange={handleCategoryModalOpenChange}>
                 <DialogContent
-                    className="sm:max-w-md [&>button:last-child]:hidden"
+                    className="auth-form rounded-[28px] p-6 sm:max-w-md sm:p-7 [&>button:last-child]:hidden"
                     onPointerDownOutside={(e) => e.preventDefault()}
                     onEscapeKeyDown={(e) => e.preventDefault()}
                 >
                     <DialogHeader>
-                        <DialogTitle>Create your first service category</DialogTitle>
+                        <DialogTitle className="font-display text-2xl leading-[0.95] text-forest uppercase">
+                            Create your first category
+                        </DialogTitle>
                         <DialogDescription>
                             Service categories organize what clients can book from you. Your
                             storefront stays under{' '}
@@ -146,7 +148,7 @@ export default function Services({
                             <Button
                                 type="submit"
                                 disabled={creatingCategory}
-                                className="w-full sm:w-auto"
+                                className="w-full"
                             >
                                 {creatingCategory && <Spinner className="mr-2" />}
                                 Continue
@@ -158,9 +160,12 @@ export default function Services({
 
             <div className="space-y-6">
                 <div>
-                    <h2 className="text-2xl font-bold tracking-tight">
+                    <span className="text-sm font-bold text-leaf dark:text-lime">
+                        Step 3 · Services
+                    </span>
+                    <h1 className="mt-1 font-display text-[34px] leading-[0.95] text-forest uppercase sm:text-5xl dark:text-white">
                         Add your first service
-                    </h2>
+                    </h1>
                     <p className="mt-2 text-muted-foreground">
                         Create a service so clients can start booking you immediately.
                     </p>

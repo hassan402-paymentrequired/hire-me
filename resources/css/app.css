@@ -509,3 +509,47 @@
     font-size: 14px;
     cursor: pointer;
 }
+
+/*
+ * Auth pages (login, register, password, verification): brand-styled fields and buttons.
+ * Unlayered on purpose so it wins over the size utilities set on each page's inputs.
+ */
+.auth-form :is([data-slot='input'], [data-slot='textarea']) {
+    @apply rounded-2xl border-line bg-paper text-[15px] text-ink caret-forest placeholder:text-moss/70 focus-visible:border-forest focus-visible:bg-white focus-visible:ring-4 focus-visible:ring-lime/45;
+}
+
+.auth-form [data-slot='input'] {
+    @apply h-12;
+}
+
+.auth-form [data-slot='textarea'] {
+    @apply px-4 py-3;
+}
+
+.auth-form :is([data-slot='input'], [data-slot='textarea'])[aria-invalid='true'] {
+    @apply border-destructive bg-white;
+}
+
+.auth-form [data-slot='button'].bg-emerald-950 {
+    @apply h-12 rounded-full bg-lime text-[15px] font-bold text-forest shadow-none hover:bg-lime hover:brightness-105;
+}
+
+.auth-form [data-slot='button'].border {
+    @apply h-12 rounded-full border-line bg-white text-[15px] font-semibold text-ink hover:bg-paper;
+}
+
+.auth-form [data-slot='button'].bg-secondary {
+    @apply h-12 rounded-full bg-paper px-6 text-[15px] font-semibold text-ink shadow-none hover:bg-mint;
+}
+
+.auth-form :is([data-slot='select-trigger'], [data-slot='app-select-trigger']) {
+    @apply rounded-2xl bg-paper text-ink;
+}
+
+.auth-form [data-slot='checkbox'] {
+    @apply size-4.5 rounded-md border-line data-[state=checked]:border-forest data-[state=checked]:bg-forest;
+}
+
+.auth-form [data-slot='label'] {
+    @apply block text-sm leading-none font-semibold text-ink;
+}

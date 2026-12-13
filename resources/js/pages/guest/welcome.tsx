@@ -1,4 +1,5 @@
 import KiroChat from '@/components/kiro/kiro-chat';
+import { ContourLines } from '@/components/site/contour-lines';
 import { ProviderCard } from '@/components/site/provider-card';
 import { SiteNav } from '@/components/site/site-nav';
 import { StackSheet } from '@/components/site/stack-sheet';
@@ -135,23 +136,24 @@ function HeroSearch() {
             onSubmit={submit}
             className="mt-2 flex w-full max-w-205 flex-wrap gap-1 rounded-[22px] bg-white p-2 text-left"
         >
-            <label className="flex flex-[1.3_1_200px] flex-col gap-0.5 px-4 py-2.5">
+            <label className="flex flex-[1.3_1_200px] cursor-text flex-col gap-0.5 rounded-2xl px-4 py-2.5 transition focus-within:bg-mint">
                 <span className="text-xs font-bold text-ink">What</span>
                 <input
+                    autoFocus
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
                     placeholder="Braids, nails, AC repair…"
-                    className="bg-transparent text-[15px] text-ink outline-none placeholder:text-moss"
+                    className="bg-transparent text-[15px] text-ink caret-forest outline-none placeholder:text-moss"
                 />
             </label>
             <span className="my-3 hidden w-px bg-line sm:block" />
-            <label className="flex flex-[1_1_160px] flex-col gap-0.5 px-4 py-2.5">
+            <label className="flex flex-[1_1_160px] cursor-text flex-col gap-0.5 rounded-2xl px-4 py-2.5 transition focus-within:bg-mint">
                 <span className="text-xs font-bold text-ink">Where</span>
                 <input
                     value={location}
                     onChange={(event) => setLocation(event.target.value)}
                     placeholder="Lekki, Lagos"
-                    className="bg-transparent text-[15px] text-ink outline-none placeholder:text-moss"
+                    className="bg-transparent text-[15px] text-ink caret-forest outline-none placeholder:text-moss"
                 />
             </label>
             <button
@@ -281,37 +283,6 @@ function HeroWaves() {
                 d="M0 105 C 180 45, 360 165, 540 105 S 900 45, 1080 105 S 1360 165, 1440 95 L1440 160 L0 160 Z"
                 fill="#13201B"
             />
-        </svg>
-    );
-}
-
-function ContourLines() {
-    return (
-        <svg
-            className="pointer-events-none absolute inset-0 size-full"
-            viewBox="0 0 1440 900"
-            preserveAspectRatio="xMidYMid slice"
-            aria-hidden
-        >
-            <g fill="none" stroke="#C8F169" strokeWidth="1.2">
-                {[0, 1, 2, 3, 4, 5, 6].map((index) => (
-                    <path
-                        key={index}
-                        opacity={0.16 - index * 0.016}
-                        d={`M-40 ${760 - index * 60} C ${180 + index * 10} ${640 - index * 60}, ${360 + index * 10} ${820 - index * 60}, ${600 + index * 10} ${700 - index * 60} S ${1000 + index * 10} ${520 - index * 60}, ${1220 + index * 10} ${640 - index * 60} S 1480 ${700 - index * 60}, 1500 ${620 - index * 60}`}
-                    />
-                ))}
-                {[150, 220, 290].map((radius, index) => (
-                    <ellipse
-                        key={radius}
-                        opacity={0.12 - index * 0.02}
-                        cx="1180"
-                        cy="190"
-                        rx={radius}
-                        ry={radius * 0.6}
-                    />
-                ))}
-            </g>
         </svg>
     );
 }

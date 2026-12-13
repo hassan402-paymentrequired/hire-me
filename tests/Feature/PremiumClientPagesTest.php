@@ -44,6 +44,16 @@ it('filters the explore page by location', function () {
             ->has('providers.data', 1));
 });
 
+it('tells the explore page whether the map is enabled', function (bool $isMapEnabled) {
+    config(['app.map_enabled' => $isMapEnabled]);
+
+    $this->get(route('explore.index'))
+        ->assertSuccessful()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('guest/explore')
+            ->where('map_enabled', $isMapEnabled));
+})->with([true, false]);
+
 it('lists only the signed-in client’s favourite providers with their last booking', function () {
     $client = User::factory()->create();
     $favourite = listedProvider();

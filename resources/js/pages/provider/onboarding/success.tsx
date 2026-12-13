@@ -1,4 +1,5 @@
-import BrandMark from '@/components/brand-mark';
+import BrandLogo from '@/components/brand-logo';
+import { ContourLines } from '@/components/site/contour-lines';
 import { home } from '@/routes';
 import business from '@/routes/business';
 import onboarding from '@/routes/onboarding';
@@ -59,20 +60,12 @@ export default function Success({ is_verified }: Props) {
         <div className="relative flex min-h-screen flex-col overflow-hidden bg-forest font-heading text-white">
             <Head title="You're set up" />
 
-            <img
-                src="/brand/banners/proxideck-auth-panel-dark.svg"
-                alt=""
-                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-60"
-            />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-forest/70 via-forest/60 to-forest" />
+            <ContourLines />
             <Confetti />
 
             <header className="relative z-10 mx-auto flex w-full max-w-[1240px] items-center px-5 py-6 sm:px-8">
                 <Link href={home()} className="flex items-center gap-2.5">
-                    <BrandMark className="size-8" onDark />
-                    <span className="font-['Sora'] text-xl font-bold tracking-[-0.03em]">
-                        proxideck
-                    </span>
+                    <BrandLogo onDark />
                 </Link>
             </header>
 
@@ -82,7 +75,7 @@ export default function Success({ is_verified }: Props) {
                     <span className="grid size-16 place-items-center rounded-full bg-lime text-forest ring-8 ring-lime/20">
                         <Check className="size-8" strokeWidth={3} />
                     </span>
-                    <h1 className="font-['Sora'] text-5xl leading-[0.98] font-bold tracking-[-0.035em] sm:text-6xl">
+                    <h1 className="font-display text-[44px] leading-[0.92] uppercase sm:text-6xl">
                         {isVerified ? (
                             <>
                                 You are <span className="text-lime">live.</span>

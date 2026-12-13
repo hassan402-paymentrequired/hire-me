@@ -1,4 +1,5 @@
-import BrandMark from '@/components/brand-mark';
+import BrandLogo from '@/components/brand-logo';
+import { ContourLines } from '@/components/site/contour-lines';
 import { Spinner } from '@/components/ui/spinner';
 import ToastNotification from '@/components/ui/toast-notification';
 import { cn } from '@/lib/utils';
@@ -174,19 +175,11 @@ export default function Verification({
         <div className="relative flex min-h-screen flex-col overflow-hidden bg-forest font-heading text-white">
             <Head title="Verify your identity" />
 
-            <img
-                src="/brand/banners/proxideck-auth-panel-dark.svg"
-                alt=""
-                className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-50"
-            />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-forest/60 via-forest/80 to-forest" />
+            <ContourLines />
 
             <header className="relative z-10 mx-auto flex w-full max-w-[1240px] items-center justify-between px-5 py-6 sm:px-8">
                 <Link href={home()} className="flex items-center gap-2.5">
-                    <BrandMark className="size-8" onDark />
-                    <span className="font-['Sora'] text-xl font-bold tracking-[-0.03em]">
-                        proxideck
-                    </span>
+                    <BrandLogo onDark />
                 </Link>
                 {canSubmit && (
                     <Link
@@ -209,7 +202,7 @@ export default function Verification({
                             <ScanLine className="size-4" />
                             Identity check
                         </span>
-                        <h1 className="font-['Sora'] text-5xl leading-[0.98] font-bold tracking-[-0.035em] sm:text-6xl">
+                        <h1 className="font-display text-[44px] leading-[0.92] uppercase sm:text-6xl">
                             {heading.lead}{' '}
                             <span className="text-lime">{heading.accent}</span>
                         </h1>
@@ -339,7 +332,7 @@ export default function Verification({
                                     className="size-14"
                                     strokeWidth={1.6}
                                 />
-                                <span className="font-['Sora'] text-2xl font-bold">
+                                <span className="font-display text-2xl uppercase">
                                     Verified
                                 </span>
                             </div>
@@ -348,7 +341,7 @@ export default function Verification({
                                 <span className="grid size-14 place-items-center rounded-full bg-lime text-forest">
                                     <Clock className="size-6" />
                                 </span>
-                                <span className="font-['Sora'] text-2xl font-bold">
+                                <span className="font-display text-2xl uppercase">
                                     In review
                                 </span>
                                 <span className="text-sm text-sage">
@@ -396,7 +389,7 @@ export default function Verification({
                                     className="size-12 text-lime"
                                     strokeWidth={1.4}
                                 />
-                                <span className="font-['Sora'] text-xl font-bold">
+                                <span className="text-xl font-bold">
                                     {selectedType
                                         ? `Place your ${selectedType.label} here`
                                         : 'Pick a document first'}
@@ -442,7 +435,7 @@ export default function Verification({
                                     !data.document_type ||
                                     !selectedFile
                                 }
-                                className="flex h-14 items-center justify-center gap-2.5 rounded-full bg-lime px-7 font-bold text-forest transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-40"
+                                className="flex h-14 items-center justify-center gap-2.5 rounded-full bg-lime px-7 font-bold text-forest transition hover:brightness-95 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-white/45 disabled:hover:brightness-100"
                             >
                                 {processing && <Spinner className="size-4" />}
                                 Send for review

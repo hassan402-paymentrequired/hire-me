@@ -74,6 +74,25 @@ export function CustomAlertDialog({
     rejectVariant = "outline",
     showReject = true,
 }: CustomAlertDialogProps) {
+    const focusBeforeOpenRef = React.useRef<HTMLElement | null>(null)
+
+    // Remember what had focus (e.g. a search box) so we can give it back on close.
+    React.useLayoutEffect(() => {
+        if (open && document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
+            focusBeforeOpenRef.current = document.activeElement
+        }
+    }, [open])
+
+    const restoreFocus = (event: Event) => {
+        const previous = focusBeforeOpenRef.current
+        focusBeforeOpenRef.current = null
+
+        if (previous && previous.isConnected) {
+            event.preventDefault()
+            previous.focus({ preventScroll: true })
+        }
+    }
+
     const handleAccept = () => {
         onAccept()
         onOpenChange(false)
@@ -89,6 +108,7 @@ export function CustomAlertDialog({
     return (
         <AlertDialog open={open} onOpenChange={onOpenChange}>
             <AlertDialogContent
+                onCloseAutoFocus={restoreFocus}
                 className={cn(
                     "sm:max-w-md p-6 rounded-lg border-none shadow-lg",
                     className

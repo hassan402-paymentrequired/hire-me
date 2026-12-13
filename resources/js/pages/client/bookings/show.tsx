@@ -169,7 +169,7 @@ export default function BookingDetails({
           : hasOpenReport
             ? { label: 'Under review', text: isPaidOnline ? 'We’re looking into your report and holding your payment until it’s settled.' : 'We’re looking into your report and will let you know what we decide.' }
           : canMarkComplete
-            ? { label: 'Your turn', text: isPaidOnline ? `Confirm your visit with ${pro} is done so the payment can be released.` : `Confirm your visit with ${pro} is done.` }
+            ? { label: 'Your turn', text: isPaidOnline ? `Been to your visit with ${pro}? Confirm it’s done so we can release the payment.` : `Been to your visit with ${pro}? Confirm it’s done.` }
             : awaitingPayment
               ? { label: 'Your turn', text: `Pay ${formatNaira(total)} to keep this visit. Unpaid visits are released 24 hours before they start.` }
             : booking.status === 'pending'
@@ -198,7 +198,7 @@ export default function BookingDetails({
                 <div className="flex flex-wrap items-end justify-between gap-6">
                     <div className="flex flex-col gap-2.5">
                         <div className="flex flex-wrap items-center gap-3">
-                            <h1 className="text-4xl font-bold tracking-tight capitalize">{title}</h1>
+                            <h1 className="font-display text-[32px] leading-[0.95] text-forest uppercase sm:text-5xl">{title}</h1>
                             <StatusPill status={booking.status} />
                         </div>
                         <div className="flex flex-wrap items-center gap-2.5 text-[15px] text-moss">
@@ -220,8 +220,8 @@ export default function BookingDetails({
                             <a href={calendarUrl} target="_blank" rel="noreferrer" className="flex h-12 items-center gap-2 rounded-full border border-[#DDE3DE] px-5 text-[15px] font-semibold">
                                 <CalendarPlus className="size-4" /> Add to calendar
                             </a>
-                            <a href={mapsUrl} target="_blank" rel="noreferrer" className="flex h-12 items-center gap-2 rounded-full bg-forest px-5.5 text-[15px] font-bold text-white">
-                                <MapPin className="size-4 text-lime" /> Get directions
+                            <a href={mapsUrl} target="_blank" rel="noreferrer" className="flex h-12 items-center gap-2 rounded-full bg-lime px-5.5 text-[15px] font-bold text-forest">
+                                <MapPin className="size-4" /> Get directions
                             </a>
                         </div>
                     )}
@@ -279,13 +279,13 @@ export default function BookingDetails({
                                     <BrandMark className="size-5.5 [&_path]:fill-forest [&_path]:stroke-forest" />
                                 </span>
                             </div>
-                            <ol className="mt-6 grid grid-cols-4 gap-2">
+                            <ol className="mt-6 grid grid-cols-4 gap-1 sm:gap-2">
                                 {steps.map((step, index) => (
                                     <li key={step.title} className={cn('flex flex-col gap-0.5', index === 0 ? 'text-left' : index === 3 ? 'text-right' : 'text-center')}>
-                                        <span className={cn('text-sm font-bold', !step.done && 'text-sage', isCancelled && step.title === 'Cancelled' && 'text-[#FFB4AB]')}>
+                                        <span className={cn('text-xs font-bold sm:text-sm', !step.done && 'text-sage', isCancelled && step.title === 'Cancelled' && 'text-[#FFB4AB]')}>
                                             {step.title}
                                         </span>
-                                        <span className="text-xs text-sage">{step.when}</span>
+                                        <span className="hidden text-xs text-sage sm:block">{step.when}</span>
                                     </li>
                                 ))}
                             </ol>
@@ -458,7 +458,7 @@ export default function BookingDetails({
                     </div>
 
                     {/* Payment and actions */}
-                    <aside className="flex flex-col gap-4 lg:w-100 lg:shrink-0">
+                    <aside className="order-first flex flex-col gap-4 lg:order-none lg:w-100 lg:shrink-0">
                         <section className="flex flex-col gap-3.5 rounded-3xl bg-forest p-6 text-white">
                             <h2 className="text-lg font-bold">Payment</h2>
                             {services.map((service) => (

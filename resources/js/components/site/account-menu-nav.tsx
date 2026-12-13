@@ -188,6 +188,68 @@ export function AccountMenuNav({
     );
 }
 
+/** Phones: the account sections as a swipeable row of pills (logout stays in the avatar menu). */
+export function AccountMobileTabs({
+    user,
+    active = null,
+    className,
+}: {
+    user: User;
+    active?: AccountSection | null;
+    className?: string;
+}) {
+    const tabs = [
+        ...primaryItems
+            .filter(({ key }) => key !== 'wallet' || user.wallet)
+            .map(({ key, label, href, icon }) => ({
+                key,
+                label: label.replace('Favourite pros', 'Favourites').replace('Account settings', 'Settings'),
+                href,
+                icon,
+            })),
+        user.can_access_provider_workspace
+            ? { key: 'business', label: 'Business', href: business.dashboard().url, icon: Briefcase }
+            : { key: 'become', label: 'Become a pro', href: becomeProvider().url, icon: Briefcase },
+    ];
+
+    return (
+        <nav
+            aria-label="Account"
+            className={cn(
+                '-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:-mx-6 sm:px-6',
+                className,
+            )}
+        >
+            {tabs.map(({ key, label, href, icon: Icon }) => {
+                const isActive = active === key;
+
+                return (
+                    <Link
+                        key={key}
+                        href={href}
+                        prefetch
+                        aria-current={isActive ? 'page' : undefined}
+                        className={cn(
+                            'flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold transition',
+                            isActive
+                                ? 'bg-forest text-white'
+                                : 'bg-white text-ink ring-1 ring-line hover:ring-sage',
+                        )}
+                    >
+                        <Icon
+                            className={cn(
+                                'size-4',
+                                isActive ? 'text-lime' : 'text-moss',
+                            )}
+                        />
+                        {label}
+                    </Link>
+                );
+            })}
+        </nav>
+    );
+}
+
 export function AccountMenuIdentity({
     user,
     subtitle,

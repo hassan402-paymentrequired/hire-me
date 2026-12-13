@@ -1,7 +1,8 @@
 import { SiteNav } from '@/components/site/site-nav';
 import GuestLayout from '@/layouts/guest-layout';
 import becomeProviderRoute from '@/routes/become-provider';
-import { Head, router } from '@inertiajs/react';
+import { type SharedData } from '@/types';
+import { Head, router, usePage } from '@inertiajs/react';
 import {
     ArrowRight,
     BadgeCheck,
@@ -9,11 +10,11 @@ import {
     Check,
     Clock,
     Loader2,
+    MessageCircle,
     Scissors,
     Star,
     Store,
     Users,
-    MessageCircle,
     type LucideIcon,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -168,10 +169,10 @@ function BookingPreview() {
                     <CalendarCheck className="size-4" />
                 </span>
                 <div>
-                    <div className="text-[13px] font-bold">
-                        New booking
+                    <div className="text-[13px] font-bold">New booking</div>
+                    <div className="text-xs text-sage">
+                        Sat, 10:00 · Silk press
                     </div>
-                    <div className="text-xs text-sage">Sat, 10:00 · Silk press</div>
                 </div>
             </div>
         </div>
@@ -182,6 +183,8 @@ export default function BecomeProvider({
     hasStartedOnboarding = false,
 }: Props) {
     const [processing, setProcessing] = useState(false);
+    const hasOnlinePayments =
+        usePage<SharedData>().props.features?.online_payments ?? true;
 
     const startSetup = () => {
         router.post(
@@ -208,14 +211,21 @@ export default function BecomeProvider({
                         <span className="rounded-full bg-lime px-3 py-1.5 text-[13px] font-bold text-forest">
                             For business
                         </span>
-                        <h1 className="text-5xl leading-[0.98] font-bold tracking-[-0.035em] text-white sm:text-6xl lg:text-[68px]">
+                        <h1 className="font-display text-[46px] leading-[0.9] text-white uppercase sm:text-7xl lg:text-[84px]">
                             Fill your calendar.{' '}
-                            <span className="text-lime">Get paid upfront.</span>
+                            <span className="text-lime">
+                                {hasOnlinePayments
+                                    ? 'Get paid upfront.'
+                                    : 'Skip the DMs.'}
+                            </span>
                         </h1>
                         <p className="max-w-130 text-lg leading-relaxed text-[#C9E2D3]">
                             List your salon, studio or home service on
-                            Proxideck. Clients find you, book a time and pay a
-                            deposit before they show up.
+                            Proxideck. Clients find you, see your prices and
+                            book a time,{' '}
+                            {hasOnlinePayments
+                                ? 'then pay a deposit before they show up.'
+                                : 'then pay you at the visit.'}
                         </p>
                         <StartButton
                             label={startLabel}
@@ -247,8 +257,8 @@ export default function BecomeProvider({
                     <span className="text-[15px] font-bold text-leaf">
                         Why pros use Proxideck
                     </span>
-                    <h2 className="text-4xl leading-tight font-bold tracking-tight">
-                        Spend your time on clients, not on admin.
+                    <h2 className="font-display text-[36px] leading-[0.95] text-forest uppercase sm:text-5xl">
+                        More clients. Less admin.
                     </h2>
                 </div>
                 <div className="grid gap-4 md:grid-cols-3">
@@ -280,8 +290,8 @@ export default function BecomeProvider({
                         <span className="text-[15px] font-bold text-leaf">
                             How setup works
                         </span>
-                        <h2 className="text-4xl leading-tight font-bold tracking-tight">
-                            Four short steps and you are taking bookings.
+                        <h2 className="font-display text-[36px] leading-[0.95] text-forest uppercase sm:text-5xl">
+                            Live in four steps.
                         </h2>
                     </div>
                     <p className="max-w-95 leading-relaxed text-moss">
@@ -315,8 +325,9 @@ export default function BecomeProvider({
             <section className="mx-auto max-w-[1240px] px-4 py-26 sm:px-6">
                 <div className="flex flex-col items-start justify-between gap-8 rounded-[32px] bg-ink p-10 sm:p-14 lg:flex-row lg:items-center">
                     <div className="flex flex-col gap-4">
-                        <h2 className="max-w-140 text-4xl leading-tight font-bold tracking-tight text-white sm:text-[44px]">
-                            Ready to take your first booking?
+                        <h2 className="max-w-140 font-display text-[36px] leading-[0.95] text-white uppercase sm:text-5xl">
+                            Ready for your{' '}
+                            <span className="text-lime">first booking?</span>
                         </h2>
                         <p className="max-w-110 text-[17px] leading-relaxed text-sage">
                             It is free to set up. You only need your business

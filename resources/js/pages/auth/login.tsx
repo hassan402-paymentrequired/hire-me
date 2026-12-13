@@ -7,7 +7,6 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { Separator } from '@/components/ui/separator';
 import AuthLayout from '@/layouts/auth-layout';
 import { register } from '@/routes';
 import { request } from '@/routes/password';
@@ -34,11 +33,11 @@ export default function Login({
     
     return (
         <AuthLayout
-            title="Log in to your account"
+            title="Welcome back."
             description={
                 invitationToken
                     ? `Log in to join ${invitationBusinessName || 'this provider'} as staff with your existing account.`
-                    : 'Enter your email and password below to log in'
+                    : 'Log in to book, manage your appointments and chat with your pros.'
             }
         >
             <Head title="Log in" />
@@ -76,15 +75,10 @@ export default function Login({
                 Continue with Google
             </Button>
 
-            <div className="relative my-4">
-                <div className="absolute inset-0 flex items-center">
-                    <Separator />
-                </div>
-                <div className="relative flex justify-center text-xs uppercase">
-                    <span className="bg-background px-2 text-muted-foreground">
-                        Or continue with email
-                    </span>
-                </div>
+            <div className="my-5 flex items-center gap-3 text-sm text-moss">
+                <span className="h-px flex-1 bg-line" />
+                or use your email
+                <span className="h-px flex-1 bg-line" />
             </div>
 
             <Form
@@ -118,7 +112,7 @@ export default function Login({
                                 <Label htmlFor="email" className="text-sm font-medium">Email address</Label>
                                 <div className="relative">
                                     <div className="pointer-events-none absolute inset-y-0 left-0 z-10 flex items-center pl-3 text-muted-foreground">
-                                        <KeenIcon name="message-text-2" className="text-sm" />
+                                        <KeenIcon name="sms" className="text-sm" />
                                     </div>
                                     <Input
                                         id="email"

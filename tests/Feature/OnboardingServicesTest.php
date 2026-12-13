@@ -62,3 +62,10 @@ it('returns a category_id error when the business category is invalid', function
 
     expect(Service::where('provider_id', $provider->id)->exists())->toBeFalse();
 });
+
+it('sends users without a business profile back to the first onboarding step', function () {
+    $this->actingAs(User::factory()->create())
+        ->get(route('onboarding.services'))
+        ->assertRedirect(route('onboarding.business-profile'))
+        ->assertSessionHas('error-toast', 'Please create your business profile before adding services.');
+});

@@ -1,4 +1,5 @@
-import BrandMark from '@/components/brand-mark';
+import BrandLogo from '@/components/brand-logo';
+import { ContourLines } from '@/components/site/contour-lines';
 import ToastNotification from '@/components/ui/toast-notification';
 import { cn } from '@/lib/utils';
 import { home } from '@/routes';
@@ -97,7 +98,7 @@ export default function OnboardingLayout({
     const stepsLeft = steps.length - currentStepIndex - 1;
 
     return (
-        <div className="flex h-screen overflow-hidden bg-background">
+        <div className="flex h-screen overflow-hidden bg-background font-heading text-ink">
             <Head title={title} />
 
             {/* Main Content / Left Panel — flex-1 + min-h-0 keeps scroll contained */}
@@ -111,14 +112,7 @@ export default function OnboardingLayout({
                                 className="flex items-center gap-2.5"
                                 prefetch
                             >
-                                <BrandMark className="size-8 dark:hidden" />
-                                <BrandMark
-                                    className="hidden size-8 dark:block"
-                                    onDark
-                                />
-                                <span className="font-['Sora'] text-xl font-bold tracking-[-0.03em] text-forest dark:text-white">
-                                    proxideck
-                                </span>
+                                <BrandLogo />
                             </Link>
                             <div className="text-xs font-semibold text-muted-foreground lg:hidden">
                                 Step {currentStepIndex + 1} of {steps.length}
@@ -128,7 +122,7 @@ export default function OnboardingLayout({
                         {/* Mobile progress */}
                         <div className="mb-7 flex flex-col gap-2.5 lg:hidden">
                             <div className="flex items-baseline justify-between gap-3">
-                                <span className="font-['Sora'] text-sm font-bold text-forest dark:text-lime">
+                                <span className="text-sm font-bold text-forest dark:text-lime">
                                     {currentStep?.title}
                                 </span>
                                 <span className="text-xs text-muted-foreground">
@@ -139,7 +133,9 @@ export default function OnboardingLayout({
                         </div>
 
                         {/* Content (no card wrapper; keep it on the page background) */}
-                        <div className="space-y-6 pb-10">{children}</div>
+                        <div className="auth-form space-y-6 pb-10">
+                            {children}
+                        </div>
 
                         <ToastNotification />
                     </div>
@@ -148,24 +144,19 @@ export default function OnboardingLayout({
 
             {/* Right Panel - Steps on brand illustration */}
             <aside className="relative hidden min-h-screen w-[440px] shrink-0 flex-col overflow-hidden bg-forest lg:flex">
-                <img
-                    src="/brand/banners/proxideck-auth-panel-dark.svg"
-                    alt=""
-                    className="pointer-events-none absolute inset-0 h-full w-full object-cover"
-                />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-forest/80 via-forest/55 to-forest/90" />
+                <ContourLines />
 
                 <div className="relative z-10 flex h-full flex-col overflow-y-auto p-9">
                     {/* Current step headline */}
                     <div className="flex items-end gap-4">
-                        <span className="font-['Sora'] text-[72px] leading-[0.8] font-bold tracking-[-0.05em] text-lime">
+                        <span className="font-display text-[76px] leading-[0.8] text-lime">
                             {String(currentStepIndex + 1).padStart(2, '0')}
                         </span>
                         <span className="pb-1 text-sm font-medium text-sage">
                             of {String(steps.length).padStart(2, '0')}
                         </span>
                     </div>
-                    <h2 className="mt-5 font-['Sora'] text-[28px] leading-tight font-bold tracking-tight text-white">
+                    <h2 className="mt-6 font-display text-[34px] leading-[0.95] text-white uppercase">
                         {currentStep?.title}
                     </h2>
                     <p className="mt-2 max-w-80 text-[15px] leading-relaxed text-[#C9E2D3]">
@@ -232,7 +223,7 @@ export default function OnboardingLayout({
                                     >
                                         <div
                                             className={cn(
-                                                "font-['Sora'] text-[15px] font-semibold",
+                                                'text-[15px] font-semibold',
                                                 isCurrent
                                                     ? 'text-white'
                                                     : isCompleted
@@ -265,7 +256,7 @@ export default function OnboardingLayout({
                                 <Lightbulb className="size-4.5" />
                             </span>
                             <div className="min-w-0 flex-1">
-                                <div className="font-['Sora'] text-[15px] font-bold text-ink">
+                                <div className="text-[15px] font-bold text-ink">
                                     {(currentStep &&
                                         stepTips[currentStep.id]?.title) ??
                                         defaultTip.title}

@@ -65,7 +65,7 @@ export default function ClientSettingsLayout({
             {bare ? (
                 children
             ) : (
-                <div className="rounded-[20px] border border-line bg-white p-6 sm:p-8">
+                <div className="rounded-[24px] border border-line bg-white p-5 sm:p-8">
                     <div className="space-y-8">{children}</div>
                 </div>
             )}

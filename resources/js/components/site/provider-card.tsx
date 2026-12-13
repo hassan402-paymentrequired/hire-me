@@ -36,7 +36,7 @@ export function ProviderCard({ provider, isFavourite = false, footer }: Provider
 
     return (
         <article className="group flex flex-col gap-3 font-heading text-ink">
-            <div className="relative h-55 overflow-hidden rounded-[20px] bg-mint">
+            <div className="relative h-48 overflow-hidden rounded-[20px] bg-mint sm:h-55">
                 <Link href={providerShow(provider.slug)} aria-label={provider.businessName}>
                     <img
                         src={cover}

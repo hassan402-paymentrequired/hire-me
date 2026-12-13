@@ -14,7 +14,7 @@ import explore from '@/routes/explore';
 import { booking as bookProvider } from '@/routes/marketplace';
 import reviews from '@/routes/reviews';
 import { Head, Link, useForm } from '@inertiajs/react';
-import { Plus, Search, Star } from 'lucide-react';
+import { ChevronRight, Plus, Search, Star } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 
 type Booking = BookingCardBooking & { has_review?: boolean };
@@ -248,8 +248,11 @@ export default function BookingList({ bookings = [], statusFilter = 'active', co
             title="My bookings"
             description="Everything you’ve booked, in one place."
             actions={
-                <Link href={explore.index()} className="flex h-12 items-center gap-2 rounded-full bg-forest px-5.5 text-[15px] font-bold text-white">
-                    <Plus className="size-4 text-lime" /> New booking
+                <Link
+                    href={explore.index()}
+                    className="flex h-12 items-center gap-2 rounded-full bg-lime px-5.5 text-[15px] font-bold text-forest transition hover:brightness-105"
+                >
+                    <Plus className="size-4" /> New booking
                 </Link>
             }
         >
@@ -350,41 +353,78 @@ function BookingRow({ booking, upcoming, onReview }: { booking: Booking; upcomin
     const isCancelled = booking.status === 'cancelled';
     const canReview = booking.status === 'completed' && !booking.has_review;
     const slug = booking.provider?.business_profile?.slug;
+    const services = serviceNames(booking);
+    const proName = businessName(booking);
+    const hasActions = booking.has_review || canReview || (!upcoming && Boolean(slug));
 
     return (
-        <article className="flex flex-wrap items-center gap-4 rounded-[18px] border border-line px-4.5 py-3.5 hover:border-[#C9E2D3]">
-            <div className={cn('flex size-13 shrink-0 flex-col items-center justify-center rounded-[14px]', upcoming ? 'bg-mint text-forest' : 'bg-[#F2F5F2] text-moss')}>
-                <span className="text-[11px] font-bold uppercase">
-                    {date.toLocaleDateString('en-NG', upcoming ? { weekday: 'short' } : { month: 'short' })}
-                </span>
-                <span className="text-xl leading-none font-bold">{date.getDate()}</span>
-            </div>
-            <Link href={client.bookings.show(booking.id)} className="min-w-55 flex-1">
-                <div className={cn('font-bold capitalize', isCancelled && 'text-moss line-through')}>{serviceNames(booking)}</div>
-                <div className="mt-0.5 text-sm text-moss">
-                    {businessName(booking)} · {timeLabel(booking)} · {formatNaira(booking.price)}
+        <article className="flex flex-col gap-3 rounded-[22px] border border-line bg-white p-3.5 transition hover:border-sage hover:shadow-[0_10px_30px_-18px_rgba(14,59,46,0.35)] sm:flex-row sm:items-center sm:gap-4 sm:p-4">
+            <Link href={client.bookings.show(booking.id)} className="flex min-w-0 flex-1 items-center gap-3.5">
+                <div
+                    className={cn(
+                        'flex size-14 shrink-0 flex-col items-center justify-center rounded-2xl',
+                        upcoming ? 'bg-lime text-forest' : 'bg-paper text-moss',
+                    )}
+                >
+                    <span className="text-[11px] font-bold uppercase">
+                        {date.toLocaleDateString('en-NG', upcoming ? { weekday: 'short' } : { month: 'short' })}
+                    </span>
+                    <span className="text-[22px] leading-none font-bold">{date.getDate()}</span>
                 </div>
+
+                <div className="min-w-0 flex-1">
+                    <div className={cn('truncate text-base font-bold capitalize', isCancelled && 'text-moss line-through')}>{services || proName}</div>
+                    <div className="mt-1 flex min-w-0 items-center gap-2 text-sm text-moss">
+                        <ProAvatar name={proName} logoUrl={booking.provider_logo_url} />
+                        <span className="truncate">
+                            {services ? `${proName} · ` : ''}
+                            {timeLabel(booking)}
+                        </span>
+                    </div>
+                </div>
+
+                <div className="flex shrink-0 flex-col items-end gap-1.5">
+                    <span className="text-[15px] font-bold">{formatNaira(booking.price)}</span>
+                    {(upcoming || isCancelled) && (
+                        <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-bold', STATUS_STYLES[booking.status] ?? 'bg-paper text-moss')}>
+                            {formatStatus(booking.status)}
+                        </span>
+                    )}
+                </div>
+
+                {!hasActions && <ChevronRight className="hidden size-5 shrink-0 text-sage sm:block" />}
             </Link>
-            {(upcoming || isCancelled) && (
-                <span className={cn('rounded-full px-2.5 py-1 text-xs font-bold', STATUS_STYLES[booking.status] ?? 'bg-paper text-moss')}>
-                    {formatStatus(booking.status)}
-                </span>
-            )}
-            {booking.has_review && <span className="text-[13px] font-semibold text-moss">Reviewed</span>}
-            {canReview && (
-                <button onClick={onReview} className="h-9.5 rounded-full bg-lime px-3.5 text-[13px] font-bold text-forest">
-                    Leave a review
-                </button>
-            )}
-            {!upcoming && slug ? (
-                <Link href={bookProvider(slug)} className="flex h-9.5 items-center rounded-full border border-[#DDE3DE] px-3.5 text-[13px] font-semibold">
-                    Book again
-                </Link>
-            ) : (
-                <Link href={client.bookings.show(booking.id)} className="text-sm font-bold text-forest">
-                    Details
-                </Link>
+
+            {hasActions && (
+                <div className="flex items-center gap-2 border-t border-line pt-3 sm:border-0 sm:pt-0">
+                    {booking.has_review && <span className="text-[13px] font-semibold text-moss">Reviewed</span>}
+                    {canReview && (
+                        <button onClick={onReview} className="h-10 rounded-full bg-lime px-4 text-[13px] font-bold text-forest">
+                            Leave a review
+                        </button>
+                    )}
+                    {!upcoming && slug && (
+                        <Link
+                            href={bookProvider(slug)}
+                            className="flex h-10 items-center rounded-full border border-line px-4 text-[13px] font-semibold transition hover:border-sage"
+                        >
+                            Book again
+                        </Link>
+                    )}
+                </div>
             )}
         </article>
+    );
+}
+
+function ProAvatar({ name, logoUrl }: { name: string; logoUrl?: string | null }) {
+    if (logoUrl) {
+        return <img src={logoUrl} alt="" className="size-5 shrink-0 rounded-full object-cover" />;
+    }
+
+    return (
+        <span aria-hidden className="grid size-5 shrink-0 place-items-center rounded-full bg-forest text-[10px] font-bold text-lime">
+            {name.charAt(0).toUpperCase()}
+        </span>
     );
 }
