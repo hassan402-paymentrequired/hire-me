@@ -13,11 +13,16 @@ interface GuestLayoutProps {
     nav?: 'light' | 'none';
 }
 
-export default function GuestLayout({ children, nav = 'light' }: GuestLayoutProps) {
+export default function GuestLayout({
+    children,
+    nav = 'light',
+}: GuestLayoutProps) {
     return (
         <div className="flex min-h-screen flex-col bg-white font-heading text-ink">
             {nav === 'light' && <SiteNav />}
-            <main className="flex-1">{children}</main>
+            <main className="relative z-10 flex-1 overflow-clip rounded-b-[32px] bg-white sm:rounded-b-[44px]">
+                {children}
+            </main>
             <SiteFooter />
             <FavoriteSheet />
             <ToastNotification />

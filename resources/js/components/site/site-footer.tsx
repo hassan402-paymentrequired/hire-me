@@ -1,17 +1,35 @@
 import BrandLogo from '@/components/brand-logo';
-import { about, becomeProvider, contact, faqs, privacyPolicy, terms } from '@/routes';
+import { SocialLinks } from '@/components/site/social-links';
+import {
+    about,
+    becomeProvider,
+    contact,
+    faqs,
+    privacyPolicy,
+    terms,
+} from '@/routes';
 import explore from '@/routes/explore';
 import { Link } from '@inertiajs/react';
-import { ArrowRight, Facebook, Instagram, Twitter } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 
 const linkGroups = [
     {
         title: 'Discover',
         links: [
             { label: 'Explore pros', href: explore.index().url },
-            { label: 'Salons', href: explore.index({ query: { category: 'Salon' } }).url },
-            { label: 'Nails', href: explore.index({ query: { category: 'Nails' } }).url },
-            { label: 'Home services', href: explore.index({ query: { category: 'Home Services' } }).url },
+            {
+                label: 'Salons',
+                href: explore.index({ query: { category: 'Salon' } }).url,
+            },
+            {
+                label: 'Nails',
+                href: explore.index({ query: { category: 'Nails' } }).url,
+            },
+            {
+                label: 'Home services',
+                href: explore.index({ query: { category: 'Home Services' } })
+                    .url,
+            },
         ],
     },
     {
@@ -32,92 +50,72 @@ const linkGroups = [
     },
 ];
 
-const socials = [
-    { label: 'Instagram', icon: Instagram, href: '#' },
-    { label: 'X', icon: Twitter, href: '#' },
-    { label: 'Facebook', icon: Facebook, href: '#' },
-];
-
 export function SiteFooter() {
     return (
-        <footer className="relative overflow-hidden bg-forest-deep font-heading text-[#E3EFE8]">
-            <img
-                src="/brand/banners/proxideck-banner-general-dark.jpg"
-                alt=""
-                aria-hidden
-                className="absolute inset-0 size-full object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-b from-forest-deep/40 via-forest-deep/70 to-forest-deep/95" />
-
-            <div className="relative mx-auto flex max-w-[1240px] flex-col gap-16 px-4 pt-22 pb-8 sm:px-6">
-                <div className="flex flex-wrap items-center gap-10">
-                    <div className="flex flex-[1_1_460px] flex-col gap-6">
-                        <h2 className="text-4xl leading-[1.02] font-bold tracking-tight text-white sm:text-[52px]">
-                            Your next appointment
+        <footer className="relative z-0 -mt-10 overflow-hidden bg-forest pt-10 font-heading text-[#E3EFE8] [@media(min-width:1024px)_and_(min-height:820px)]:sticky [@media(min-width:1024px)_and_(min-height:820px)]:bottom-0">
+            <div className="mx-auto flex max-w-[1240px] flex-col gap-14 px-4 pt-16 sm:px-6 sm:pt-20">
+                <div className="grid gap-12 lg:grid-cols-[1.1fr_1.4fr]">
+                    <div className="flex flex-col gap-6">
+                        <BrandLogo onDark className="self-start" />
+                        <h2 className="font-display text-[40px] leading-[0.92] text-white uppercase sm:text-5xl">
+                            Let&apos;s get
                             <br />
-                            is <span className="text-lime">one tap away.</span>
+                            <span className="text-lime">you booked.</span>
                         </h2>
                         <div className="flex flex-wrap gap-3">
                             <Link
                                 href={explore.index()}
-                                className="flex h-13.5 items-center gap-2.5 rounded-full bg-lime px-7 font-bold text-forest"
+                                className="flex h-13 items-center gap-2.5 rounded-full bg-lime px-6.5 font-bold text-forest transition hover:brightness-105"
                             >
-                                Explore venues <ArrowRight className="size-4" />
+                                Explore pros <ArrowRight className="size-4" />
                             </Link>
                             <Link
                                 href={becomeProvider()}
-                                className="flex h-13.5 items-center rounded-full border border-white/35 bg-forest-deep/50 px-6.5 font-semibold text-white"
+                                className="flex h-13 items-center rounded-full border border-white/20 px-6.5 font-semibold text-white transition hover:bg-white/10"
                             >
                                 List your business
                             </Link>
                         </div>
                     </div>
-                    <div className="flex flex-[0_1_340px] flex-col gap-2.5 border-white/20 sm:border-l sm:pl-10">
-                        <span className="text-sm font-bold text-lime">For business</span>
-                        <span className="text-xl leading-snug font-bold text-white">
-                            Run a salon, studio or service? Get booked without the DMs.
-                        </span>
-                        <span className="text-[15px] leading-relaxed text-[#C9E2D3]">
-                            Calendar, team and reviews in one dashboard.
-                        </span>
+
+                    <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3">
+                        {linkGroups.map((group) => (
+                            <nav
+                                key={group.title}
+                                aria-label={group.title}
+                                className="flex flex-col gap-3 text-[15px]"
+                            >
+                                <strong className="text-xs font-bold tracking-[0.18em] text-lime uppercase">
+                                    {group.title}
+                                </strong>
+                                {group.links.map((link) => (
+                                    <Link
+                                        key={link.label}
+                                        href={link.href}
+                                        className="text-sage transition hover:text-white"
+                                    >
+                                        {link.label}
+                                    </Link>
+                                ))}
+                            </nav>
+                        ))}
                     </div>
                 </div>
 
-                <div className="flex flex-wrap gap-10 border-t border-white/10 pt-10">
-                    <div className="flex flex-[1.4_1_240px] flex-col gap-3.5">
-                        <BrandLogo onDark className="self-start" />
-                        <p className="max-w-70 text-[15px] leading-relaxed text-sage">
-                            Book trusted artisans, studios and home services near you.
-                        </p>
-                        <div className="mt-1.5 flex gap-2.5">
-                            {socials.map(({ label, icon: Icon, href }) => (
-                                <a
-                                    key={label}
-                                    href={href}
-                                    aria-label={label}
-                                    className="grid size-10 place-items-center rounded-full border border-white/20 hover:bg-white/10"
-                                >
-                                    <Icon className="size-4" />
-                                </a>
-                            ))}
-                        </div>
-                    </div>
-                    {linkGroups.map((group) => (
-                        <nav key={group.title} aria-label={group.title} className="flex flex-[1_1_150px] flex-col gap-3 text-[15px]">
-                            <strong className="text-sm text-white">{group.title}</strong>
-                            {group.links.map((link) => (
-                                <Link key={link.label} href={link.href} className="text-sage hover:text-white">
-                                    {link.label}
-                                </Link>
-                            ))}
-                        </nav>
-                    ))}
+                <div className="flex flex-wrap items-center justify-between gap-5 border-t border-white/10 pt-6 text-[13px] text-sage">
+                    <SocialLinks />
+                    <span>
+                        © {new Date().getFullYear()} Proxideck. All rights
+                        reserved. Made in Lagos.
+                    </span>
                 </div>
+            </div>
 
-                <div className="flex flex-wrap justify-between gap-4 border-t border-white/10 pt-6 text-[13px] text-sage">
-                    <span>© {new Date().getFullYear()} Proxideck. All rights reserved.</span>
-                    <span>Made in Lagos</span>
-                </div>
+            <div
+                aria-hidden
+                className="pointer-events-none mt-6 -mb-[0.22em] text-center font-display text-[clamp(56px,13.5vw,230px)] leading-none tracking-[-0.03em] text-lime/10 uppercase select-none"
+            >
+                Proxideck
             </div>
         </footer>
     );
