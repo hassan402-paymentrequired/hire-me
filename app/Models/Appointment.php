@@ -104,14 +104,18 @@ class Appointment extends Model
         return $this->belongsTo(User::class, 'client_id');
     }
 
+    /**
+     * Past bookings keep pointing at a service even after it is removed from the menu.
+     */
     public function service()
     {
-        return $this->belongsTo(Service::class);
+        return $this->belongsTo(Service::class)->withTrashed();
     }
 
     public function services()
     {
         return $this->belongsToMany(Service::class, 'appointment_services')
+            ->withTrashed()
             ->withPivot('team_member_id')
             ->orderBy('appointment_services.id');
     }

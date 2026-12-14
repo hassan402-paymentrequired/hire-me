@@ -65,9 +65,7 @@ export function ProviderMenuNav({ user, onNavigate }: ProviderMenuNavProps) {
         typeof user.business_profile?.slug === 'string'
             ? user.business_profile.slug
             : null;
-    const shouldShowBilling =
-        Boolean(props.features?.subscriptions) &&
-        user.business_profile?.settings?.billing_model === 'subscription';
+    const shouldShowBilling = Boolean(props.features?.subscriptions);
 
     const items: ProviderMenuItem[] = [
         {

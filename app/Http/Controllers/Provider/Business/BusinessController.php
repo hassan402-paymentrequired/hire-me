@@ -9,6 +9,7 @@ use App\Models\Category;
 use App\Models\FavouriteBusiness;
 use App\Models\PromoCode;
 use App\Models\ProviderServiceCategory;
+use App\Models\User;
 use App\Support\ProviderSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -140,52 +141,38 @@ class BusinessController extends Controller
         $provider = $this->managedProvider();
         $profile = $this->managedBusinessProfile();
         $search = trim((string) $request->get('search', ''));
+        $categoryFilter = (string) $request->get('category', '');
 
-        $monthStart = now()->startOfMonth();
-        $servicesQuery = $provider->services()
+        $services = $provider->services()
             ->with(['category', 'serviceCategory'])
-            ->withCount(['appointments as bookings_this_month' => fn ($query) => $query
-                ->whereIn('status', ['confirmed', 'completed'])
-                ->where('start_time', '>=', $monthStart)])
+            ->addSelect(['bookings_this_month' => $this->bookingsThisMonthSubquery()])
+            ->when($categoryFilter !== '', fn ($query) => $query->where('service_category_id', $categoryFilter))
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($inner) use ($search) {
                     $inner->where('name', 'like', "%{$search}%")
                         ->orWhere('description', 'like', "%{$search}%");
                 });
-            });
+            })
+            ->latest()
+            ->paginate(12)
+            ->withQueryString();
 
-        $services = $servicesQuery->latest()->paginate(12)->withQueryString();
-        $allServices = $provider->services()->with(['category', 'serviceCategory'])->get();
+        $allServices = $provider->services()
+            ->select(['id', 'name', 'status', 'service_category_id'])
+            ->addSelect(['bookings_this_month' => $this->bookingsThisMonthSubquery()])
+            ->get();
         $serviceCategories = $provider->serviceCategories()->withCount('services')->get();
+
         $businessCategory = null;
         if ($profile?->category) {
-            $cat = \App\Models\Category::where('slug', $profile->category)->select(['id', 'name', 'slug'])->first();
-            if ($cat) {
-                $businessCategory = [
-                    'id' => $cat->id,
-                    'name' => $cat->name,
-                    'slug' => $cat->slug,
-                ];
-            }
+            $businessCategory = \App\Models\Category::where('slug', $profile->category)
+                ->first(['id', 'name', 'slug'])
+                ?->only(['id', 'name', 'slug']);
         }
 
-        // 1. Total Services with "change" (mocked change for now)
-        $totalServices = $allServices->count();
-
-        // 2. Active Categories listed
-        $activeCategoriesCount = $allServices->whereNotNull('service_category_id')->pluck('service_category_id')->unique()->count();
-
-        $activeServicesCount = $allServices->where('status', 'active')->count();
-        $inactiveServicesCount = $allServices->where('status', 'inactive')->count();
-
-        // 3. Most Booked Service
-        $mostBookedService = $provider->appointmentsAsProvider()
-            ->join('services', 'appointments.service_id', '=', 'services.id')
-            ->selectRaw('services.name, COUNT(appointments.id) as bookings')
-            ->whereIn('appointments.status', ['confirmed', 'completed'])
-            ->where('appointments.start_time', '>=', $monthStart)
-            ->groupBy('services.id', 'services.name')
-            ->orderByRaw('COUNT(appointments.id) DESC')
+        $mostBookedService = $allServices
+            ->filter(fn ($service) => $service->bookings_this_month > 0)
+            ->sortByDesc('bookings_this_month')
             ->first();
 
         return Inertia::render('provider/business/services/index', [
@@ -210,21 +197,38 @@ class BusinessController extends Controller
                 'slug' => $category->slug,
                 'services_count' => $category->services_count,
             ]),
-            'filters' => $request->only(['search']),
+            'filters' => [
+                'search' => $search,
+                'category' => $categoryFilter,
+            ],
             'stats' => [
-                'totalServices' => [
-                    'value' => $totalServices,
-                    'change' => '+12%', // Mock
-                ],
-                'activeCategories' => $activeCategoriesCount,
-                'activeServices' => $activeServicesCount,
-                'inactiveServices' => $inactiveServicesCount,
-                'mostBooked' => [
-                    'name' => $mostBookedService?->name ?? 'N/A',
-                    'bookings' => (int) ($mostBookedService?->bookings ?? 0),
-                ],
+                'totalServices' => $allServices->count(),
+                'activeServices' => $allServices->where('status', 'active')->count(),
+                'inactiveServices' => $allServices->where('status', 'inactive')->count(),
+                'mostBooked' => $mostBookedService ? [
+                    'name' => $mostBookedService->name,
+                    'bookings' => (int) $mostBookedService->bookings_this_month,
+                ] : null,
             ],
         ]);
+    }
+
+    /**
+     * Counts this month's bookings of a service, including bookings where it is one of several services.
+     */
+    private function bookingsThisMonthSubquery(): \Illuminate\Database\Eloquent\Builder
+    {
+        return \App\Models\Appointment::query()
+            ->selectRaw('COUNT(*)')
+            ->where('appointments.status', '!=', 'cancelled')
+            ->where('appointments.start_time', '>=', now()->startOfMonth())
+            ->where(fn ($query) => $query
+                ->whereColumn('appointments.service_id', 'services.id')
+                ->orWhereExists(fn ($pivot) => $pivot
+                    ->selectRaw('1')
+                    ->from('appointment_services')
+                    ->whereColumn('appointment_services.appointment_id', 'appointments.id')
+                    ->whereColumn('appointment_services.service_id', 'services.id')));
     }
 
     public function storeService(\Illuminate\Http\Request $request)
@@ -239,9 +243,9 @@ class BusinessController extends Controller
                 ),
             ],
             'name' => 'required|string|max:255',
-            'price' => 'required|numeric|min:0',
+            'price' => 'required|numeric|min:0|max:100000000',
             'price_is_starting' => 'nullable|boolean',
-            'duration_minutes' => 'required|integer|min:1',
+            'duration_minutes' => 'required|integer|min:5|max:1440',
             'description' => 'nullable|string|max:1000',
             'status' => 'nullable|in:active,inactive',
         ]);
@@ -284,9 +288,9 @@ class BusinessController extends Controller
                 ),
             ],
             'name' => 'required|string|max:255',
-            'price' => 'required|numeric|min:0',
+            'price' => 'required|numeric|min:0|max:100000000',
             'price_is_starting' => 'nullable|boolean',
-            'duration_minutes' => 'required|integer|min:1',
+            'duration_minutes' => 'required|integer|min:5|max:1440',
             'description' => 'nullable|string|max:1000',
             'status' => 'nullable|in:active,inactive',
         ]);
@@ -311,16 +315,21 @@ class BusinessController extends Controller
         $service->status = $service->status === 'active' ? 'inactive' : 'active';
         $service->save();
 
-        return back()->with('success-toast', "Service status changed to '{$service->status}'.");
+        return back()->with('success-toast', $service->status === 'active'
+            ? "'{$service->name}' is now bookable."
+            : "'{$service->name}' is hidden from clients.");
     }
 
     public function destroyService($id)
     {
         $service = \App\Models\Service::where('provider_id', $this->managedProvider()->id)->findOrFail($id);
         $name = $service->name;
+
+        // Hide it first, so queries that only look at active services skip it too.
+        $service->update(['status' => 'inactive']);
         $service->delete();
 
-        return back()->with('success-toast', "Service '$name' deleted successfully.");
+        return back()->with('success-toast', "'{$name}' was removed. Past bookings keep their history.");
     }
 
     public function storeServiceCategory(Request $request)
@@ -389,315 +398,181 @@ class BusinessController extends Controller
         return back()->with('success-toast', 'Service category deleted successfully.');
     }
 
-    public function analytics(\Illuminate\Http\Request $request)
+    public function analytics(Request $request)
     {
         $provider = $this->managedProvider();
-        $profile = $this->managedBusinessProfile();
-        $range = $request->get('range', 'this_year'); // this_week, this_month, this_year
+        $range = in_array($request->get('range'), ['this_week', 'this_month', 'this_year'], true)
+            ? $request->get('range')
+            : 'this_year';
 
-        // Calculate date range
-        $now = now();
-        $startDate = match ($range) {
-            'this_week' => $now->copy()->startOfWeek(),
-            'this_month' => $now->copy()->startOfMonth(),
-            'this_year' => $now->copy()->startOfYear(),
-            default => $now->copy()->startOfYear(),
+        $now = \Carbon\CarbonImmutable::now();
+        $start = match ($range) {
+            'this_week' => $now->startOfWeek(),
+            'this_month' => $now->startOfMonth(),
+            default => $now->startOfYear(),
         };
-
-        // Helper function to create fresh query instances
-        $baseQuery = function () use ($provider, $startDate) {
-            return $provider->appointmentsAsProvider()->where('start_time', '>=', $startDate);
+        $previousStart = match ($range) {
+            'this_week' => $start->subWeek(),
+            'this_month' => $start->subMonthNoOverflow(),
+            default => $start->subYear(),
         };
+        $current = [$start, $now];
+        $previous = [$previousStart, $previousStart->add($start->diff($now))];
 
-        // 1. Revenue Trends (Daily, Weekly, Monthly based on range) - Create fresh instances
-        $revenueData = match ($range) {
-            'this_week' => $this->getDailyRevenue($provider->appointmentsAsProvider()->where('start_time', '>=', $startDate), $startDate),
-            'this_month' => $this->getWeeklyRevenue($provider->appointmentsAsProvider()->where('start_time', '>=', $startDate), $startDate),
-            'this_year' => $this->getMonthlyRevenue($provider->appointmentsAsProvider()->where('start_time', '>=', $startDate), $startDate),
-            default => $this->getMonthlyRevenue($provider->appointmentsAsProvider()->where('start_time', '>=', $startDate), $startDate),
-        };
+        $inWindow = fn (array $window) => $provider->appointmentsAsProvider()->whereBetween('start_time', $window);
+        $earnedStatuses = ['completed', 'pending_completion'];
 
-        // 2. Booking Conversion Rates
-        $totalViews = $profile?->views ?? 0; // Assuming views are tracked
-        $totalBookings = $provider->appointmentsAsProvider()->where('start_time', '>=', $startDate)->count();
-        $confirmedBookings = $provider->appointmentsAsProvider()
-            ->where('start_time', '>=', $startDate)
-            ->whereIn('status', ['confirmed', 'completed'])
-            ->count();
-        $conversionRate = $totalViews > 0 ? ($totalBookings / $totalViews) * 100 : 0;
-        $confirmationRate = $totalBookings > 0 ? ($confirmedBookings / $totalBookings) * 100 : 0;
+        $periodTotals = function (array $window) use ($inWindow, $earnedStatuses): array {
+            $rows = $inWindow($window)->get(['status', 'price']);
+            $all = $rows->count();
+            $cancelled = $rows->where('status', 'cancelled')->count();
 
-        // 3. Popular Services Analysis
-        $topServices = $provider->appointmentsAsProvider()
-            ->join('services', 'appointments.service_id', '=', 'services.id')
-            ->selectRaw('services.name, COUNT(appointments.id) as bookings, SUM(appointments.price) as revenue, AVG(appointments.price) as avg_price')
-            ->where('appointments.start_time', '>=', $startDate)
-            ->whereIn('appointments.status', ['confirmed', 'completed'])
-            ->groupBy('services.id', 'services.name')
-            ->orderByRaw('SUM(appointments.price) DESC')
-            ->take(10)
-            ->get()
-            ->map(function ($row) {
-                return [
-                    'name' => $row->name,
-                    'bookings' => $row->bookings,
-                    'revenue' => (float) $row->revenue,
-                    'revenue_formatted' => '₦'.number_format($row->revenue),
-                    'avg_price' => (float) $row->avg_price,
-                ];
-            });
-
-        // 4. Peak Hours Identification - Create fresh instance
-        $peakHours = $provider->appointmentsAsProvider()
-            ->where('start_time', '>=', $startDate)
-            ->whereIn('status', ['confirmed', 'completed'])
-            ->selectRaw('HOUR(start_time) as hour, COUNT(*) as bookings')
-            ->groupByRaw('HOUR(start_time)')
-            ->orderByRaw('COUNT(*) DESC')
-            ->get()
-            ->map(function ($row) {
-                $hour = (int) $row->hour;
-
-                return [
-                    'hour' => $hour,
-                    'display' => date('g A', mktime($hour, 0, 0)),
-                    'bookings' => $row->bookings,
-                ];
-            });
-
-        // Fill all 24 hours for chart
-        $allHours = collect(range(0, 23))->map(function ($h) use ($peakHours) {
-            $found = $peakHours->firstWhere('hour', $h);
-
-            return $found ?? [
-                'hour' => $h,
-                'display' => date('g A', mktime($h, 0, 0)),
-                'bookings' => 0,
+            return [
+                'revenue' => (float) $rows->whereIn('status', $earnedStatuses)->sum('price'),
+                'bookings' => $all - $cancelled,
+                'all' => $all,
+                'cancel_rate' => $all > 0 ? round($cancelled / $all * 100, 1) : 0.0,
             ];
-        })->sortBy('hour')->values();
+        };
 
-        // 5. Customer Retention Metrics
-        // Create fresh query instances to avoid contamination from previous queries
-        $uniqueClients = $provider->appointmentsAsProvider()
-            ->where('start_time', '>=', $startDate)
-            ->whereNotNull('client_id')
-            ->distinct('client_id')
-            ->count('client_id');
+        $currentTotals = $periodTotals($current);
+        $previousTotals = $periodTotals($previous);
+        $percentChange = fn (float|int $currentValue, float|int $previousValue): ?float => $previousValue > 0
+            ? round(($currentValue - $previousValue) / $previousValue * 100, 1)
+            : null;
 
-        $returningClients = $provider->appointmentsAsProvider()
-            ->where('start_time', '>=', $startDate)
-            ->whereNotNull('client_id')
-            ->select('client_id')
-            ->groupBy('client_id')
-            ->havingRaw('COUNT(*) > 1')
-            ->get()
-            ->count();
+        $active = $inWindow($current)
+            ->where('status', '!=', 'cancelled')
+            ->get(['id', 'service_id', 'status', 'price', 'start_time', 'client_id', 'client_email', 'service_address_city', 'service_address_state']);
 
-        $retentionRate = $uniqueClients > 0 ? ($returningClients / $uniqueClients) * 100 : 0;
+        $statusCounts = $inWindow($current)
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
 
-        // Calculate repeat customer bookings
-        $repeatBookings = $provider->appointmentsAsProvider()
-            ->where('start_time', '>=', $startDate)
-            ->whereNotNull('client_id')
-            ->select('client_id')
-            ->groupBy('client_id')
-            ->havingRaw('COUNT(*) > 1')
-            ->get()
-            ->count();
+        $topServices = $active
+            ->groupBy('service_id')
+            ->map(fn ($rows, $serviceId) => [
+                'service_id' => $serviceId,
+                'bookings' => $rows->count(),
+                'revenue' => (float) $rows->whereIn('status', $earnedStatuses)->sum('price'),
+            ])
+            ->sortBy([['bookings', 'desc'], ['revenue', 'desc']])
+            ->take(5)
+            ->values();
+        $serviceNames = \App\Models\Service::withTrashed()
+            ->whereIn('id', $topServices->pluck('service_id'))
+            ->pluck('name', 'id');
 
-        // 6. Review Sentiment Analysis
+        $hourCounts = $active->countBy(fn ($appointment) => (int) $appointment->start_time->format('G'));
+
+        $clientBookings = $active
+            ->map(fn ($appointment) => $appointment->client_id ?? ($appointment->client_email ? strtolower($appointment->client_email) : null))
+            ->filter()
+            ->countBy();
+
         $reviews = \App\Models\Review::where('provider_id', $provider->id)
-            ->where('created_at', '>=', $startDate)
-            ->get();
+            ->whereBetween('created_at', $current)
+            ->pluck('rating');
+        $reviewCount = $reviews->count();
+        $sentimentShare = fn (int $count): int => $reviewCount > 0 ? (int) round($count / $reviewCount * 100) : 0;
+        $positive = $reviews->filter(fn ($rating) => $rating >= 4)->count();
+        $neutral = $reviews->filter(fn ($rating) => (int) $rating === 3)->count();
+        $negative = $reviews->filter(fn ($rating) => $rating <= 2)->count();
 
-        $totalReviews = $reviews->count();
-        $positiveReviews = $reviews->where('rating', '>=', 4)->count();
-        $neutralReviews = $reviews->where('rating', '=', 3)->count();
-        $negativeReviews = $reviews->where('rating', '<=', 2)->count();
-
-        $sentimentData = [
-            'total' => $totalReviews,
-            'positive' => $totalReviews > 0 ? ($positiveReviews / $totalReviews) * 100 : 0,
-            'neutral' => $totalReviews > 0 ? ($neutralReviews / $totalReviews) * 100 : 0,
-            'negative' => $totalReviews > 0 ? ($negativeReviews / $totalReviews) * 100 : 0,
-            'average_rating' => $totalReviews > 0 ? $reviews->avg('rating') : 0,
-        ];
-
-        // 7. Geographic Demand Heatmap (by client location if available, otherwise by appointment aaress) - Create fresh instance
-        $geographicData = $provider->appointmentsAsProvider()
-            ->where('start_time', '>=', $startDate)
-            ->whereIn('status', ['confirmed', 'completed'])
-            ->join('users', 'appointments.client_id', '=', 'users.id')
-            ->leftJoin('business_profiles', 'users.id', '=', 'business_profiles.user_id')
-            ->selectRaw('
-                COALESCE(business_profiles.city, business_profiles.state, "Unknown") as location,
-                COUNT(appointments.id) as bookings,
-                SUM(appointments.price) as revenue
-            ')
-            ->groupBy('location')
-            ->orderByRaw('COUNT(appointments.id) DESC')
-            ->take(10)
-            ->get()
-            ->map(function ($row) {
-                return [
-                    'location' => $row->location,
-                    'bookings' => $row->bookings,
-                    'revenue' => (float) $row->revenue,
-                ];
-            });
-
-        // 8. Key Metrics with real calculations - Create fresh instances
-        $previousPeriodStart = $startDate->copy()->sub($range === 'this_week' ? '1 week' : ($range === 'this_month' ? '1 month' : '1 year'));
-        $previousPeriodEnd = $startDate->copy()->subDay();
-
-        $currentRevenue = $provider->appointmentsAsProvider()
-            ->where('start_time', '>=', $startDate)
-            ->whereIn('status', ['confirmed', 'completed'])
-            ->sum('price');
-        $previousRevenue = $provider->appointmentsAsProvider()
-            ->whereIn('status', ['confirmed', 'completed'])
-            ->whereBetween('start_time', [$previousPeriodStart, $previousPeriodEnd])
-            ->sum('price');
-
-        $currentBookings = $provider->appointmentsAsProvider()
-            ->where('start_time', '>=', $startDate)
-            ->count();
-        $previousBookings = $provider->appointmentsAsProvider()
-            ->whereBetween('start_time', [$previousPeriodStart, $previousPeriodEnd])
-            ->count();
-
-        $cancelCount = $provider->appointmentsAsProvider()
-            ->where('start_time', '>=', $startDate)
-            ->where('status', 'cancelled')
-            ->count();
-        $previousCancelCount = $provider->appointmentsAsProvider()
-            ->where('status', 'cancelled')
-            ->whereBetween('start_time', [$previousPeriodStart, $previousPeriodEnd])
-            ->count();
-
-        $cancelRate = $currentBookings > 0 ? ($cancelCount / $currentBookings) * 100 : 0;
-        $previousCancelRate = $previousBookings > 0 ? ($previousCancelCount / $previousBookings) * 100 : 0;
-
-        $revenueChange = $previousRevenue > 0 ? (($currentRevenue - $previousRevenue) / $previousRevenue) * 100 : 0;
-        $bookingsChange = $previousBookings > 0 ? (($currentBookings - $previousBookings) / $previousBookings) * 100 : 0;
-        $cancelChange = $previousCancelRate > 0 ? ($cancelRate - $previousCancelRate) : 0;
+        $areas = $active
+            ->map(fn ($appointment) => $appointment->service_address_city ?: $appointment->service_address_state)
+            ->filter()
+            ->countBy()
+            ->sortDesc()
+            ->take(5);
 
         return Inertia::render('provider/business/analytics', [
             'range' => $range,
-            'revenueData' => $revenueData,
-            'topServices' => $topServices,
-            'peakHours' => $allHours,
-            'conversionMetrics' => [
-                'conversion_rate' => round($conversionRate, 2),
-                'confirmation_rate' => round($confirmationRate, 2),
-                'total_views' => $totalViews,
-                'total_bookings' => $totalBookings,
-            ],
-            'retentionMetrics' => [
-                'unique_clients' => $uniqueClients,
-                'returning_clients' => $returningClients,
-                'retention_rate' => round($retentionRate, 2),
-                'repeat_bookings' => $repeatBookings,
-            ],
-            'sentimentData' => $sentimentData,
-            'geographicData' => $geographicData,
             'metrics' => [
-                'totalRevenue' => '₦'.number_format($currentRevenue),
-                'revenueChange' => ($revenueChange >= 0 ? '+' : '').number_format($revenueChange, 1).'%',
-                'totalBookings' => $currentBookings,
-                'bookingsChange' => ($bookingsChange >= 0 ? '+' : '').number_format($bookingsChange, 1).'%',
-                'cancelRate' => number_format($cancelRate, 1).'%',
-                'cancelChange' => ($cancelChange >= 0 ? '+' : '').number_format($cancelChange, 1).'%',
+                'revenue' => $currentTotals['revenue'],
+                'revenueChange' => $percentChange($currentTotals['revenue'], $previousTotals['revenue']),
+                'bookings' => $currentTotals['bookings'],
+                'bookingsChange' => $percentChange($currentTotals['bookings'], $previousTotals['bookings']),
+                'cancelRate' => $currentTotals['cancel_rate'],
+                'cancelRateChange' => $previousTotals['all'] > 0 ? round($currentTotals['cancel_rate'] - $previousTotals['cancel_rate'], 1) : null,
             ],
+            'revenueData' => $this->revenueBuckets($provider, $range, $start, $now, $earnedStatuses),
+            'bookingOutcomes' => [
+                'received' => (int) $statusCounts->sum(),
+                'confirmed' => (int) $statusCounts->only(['confirmed', 'pending_completion', 'completed'])->sum(),
+                'completed' => (int) $statusCounts->only($earnedStatuses)->sum(),
+                'cancelled' => (int) ($statusCounts['cancelled'] ?? 0),
+            ],
+            'topServices' => $topServices->map(fn (array $row) => [
+                'name' => $serviceNames[$row['service_id']] ?? 'Removed service',
+                'bookings' => $row['bookings'],
+                'revenue' => $row['revenue'],
+            ]),
+            'peakHours' => collect(range(0, 23))->map(fn (int $hour) => [
+                'hour' => $hour,
+                'display' => \Carbon\Carbon::createFromTime($hour)->format('g A'),
+                'bookings' => (int) ($hourCounts[$hour] ?? 0),
+            ]),
+            'retentionMetrics' => [
+                'unique_clients' => $clientBookings->count(),
+                'returning_clients' => $clientBookings->filter(fn ($count) => $count > 1)->count(),
+                'retention_rate' => $clientBookings->count() > 0
+                    ? round($clientBookings->filter(fn ($count) => $count > 1)->count() / $clientBookings->count() * 100, 1)
+                    : 0,
+                'repeat_bookings' => $clientBookings->sum(fn ($count) => $count - 1),
+            ],
+            'sentimentData' => [
+                'total' => $reviewCount,
+                'average_rating' => $reviewCount > 0 ? round((float) $reviews->avg(), 1) : 0,
+                'positive' => ['count' => $positive, 'share' => $sentimentShare($positive)],
+                'neutral' => ['count' => $neutral, 'share' => $sentimentShare($neutral)],
+                'negative' => ['count' => $negative, 'share' => $sentimentShare($negative)],
+            ],
+            'geographicData' => $areas->map(fn (int $bookings, string $location) => [
+                'location' => $location,
+                'bookings' => $bookings,
+            ])->values(),
         ]);
     }
 
-    private function getDailyRevenue($appointments, $startDate)
+    /**
+     * Money earned from completed visits, bucketed by day, week or month across the whole period.
+     *
+     * @param  list<string>  $earnedStatuses
+     * @return \Illuminate\Support\Collection<int, array{label: string, value: float}>
+     */
+    private function revenueBuckets(User $provider, string $range, \Carbon\CarbonImmutable $start, \Carbon\CarbonImmutable $now, array $earnedStatuses): \Illuminate\Support\Collection
     {
-        $endDate = now();
-        $days = $startDate->diffInDays($endDate) + 1;
+        $earned = $provider->appointmentsAsProvider()
+            ->whereIn('status', $earnedStatuses)
+            ->whereBetween('start_time', [$start, $now])
+            ->get(['start_time', 'price']);
 
-        $revenueData = $appointments
-            ->whereIn('status', ['confirmed', 'completed'])
-            ->selectRaw('DATE(start_time) as date, SUM(price) as value')
-            ->groupByRaw('DATE(start_time)')
-            ->orderByRaw('DATE(start_time)')
-            ->get()
-            ->keyBy(function ($row) {
-                return \Carbon\Carbon::parse($row->date)->format('Y-m-d');
-            });
+        $buckets = match ($range) {
+            'this_week' => collect(range(0, 6))->map(fn (int $day) => [
+                'label' => $start->addDays($day)->format('D'),
+                'from' => $start->addDays($day),
+                'to' => $start->addDays($day)->endOfDay(),
+            ]),
+            'this_month' => collect(range(0, (int) ceil($start->daysInMonth / 7) - 1))->map(fn (int $week) => [
+                'label' => $start->addDays($week * 7)->format('j M'),
+                'from' => $start->addDays($week * 7),
+                'to' => $start->addDays($week * 7 + 6)->endOfDay()->min($start->endOfMonth()),
+            ]),
+            default => collect(range(0, 11))->map(fn (int $month) => [
+                'label' => $start->addMonths($month)->format('M'),
+                'from' => $start->addMonths($month),
+                'to' => $start->addMonths($month)->endOfMonth(),
+            ]),
+        };
 
-        return collect(range(0, $days - 1))->map(function ($day) use ($startDate, $revenueData) {
-            $date = $startDate->copy()->addDays($day);
-            $key = $date->format('Y-m-d');
-            $found = $revenueData->get($key);
-
-            return [
-                'label' => $date->format('M d'),
-                'value' => $found ? (float) $found->value : 0,
-            ];
-        });
-    }
-
-    private function getWeeklyRevenue($appointments, $startDate)
-    {
-        $endDate = now();
-        $weeks = $startDate->diffInWeeks($endDate) + 1;
-
-        $revenueData = $appointments
-            ->whereIn('status', ['confirmed', 'completed'])
-            ->selectRaw('DATE(DATE_SUB(start_time, INTERVAL WEEKDAY(start_time) DAY)) as week_start, SUM(price) as value')
-            ->groupByRaw('DATE(DATE_SUB(start_time, INTERVAL WEEKDAY(start_time) DAY))')
-            ->orderByRaw('DATE(DATE_SUB(start_time, INTERVAL WEEKDAY(start_time) DAY))')
-            ->get()
-            ->keyBy(function ($row) {
-                return \Carbon\Carbon::parse($row->week_start)->format('Y-m-d');
-            });
-
-        return collect(range(0, $weeks - 1))->map(function ($week) use ($startDate, $revenueData) {
-            $weekStart = $startDate->copy()->addWeeks($week)->startOfWeek();
-            $weekKey = $weekStart->format('Y-m-d');
-            $found = $revenueData->get($weekKey);
-
-            return [
-                'label' => 'Week '.($week + 1).' ('.$weekStart->format('M d').')',
-                'value' => $found ? (float) $found->value : 0,
-            ];
-        });
-    }
-
-    private function getMonthlyRevenue($appointments, $startDate)
-    {
-        $revenueData = $appointments
-            ->whereIn('status', ['confirmed', 'completed'])
-            ->selectRaw('MONTH(start_time) as month, SUM(price) as value')
-            ->whereYear('start_time', $startDate->year)
-            ->groupByRaw('MONTH(start_time)')
-            ->orderByRaw('MONTH(start_time)')
-            ->get()
-            ->map(function ($row) {
-                return [
-                    'month' => (int) $row->month,
-                    'month_name' => date('M', mktime(0, 0, 0, $row->month, 1)),
-                    'value' => (float) $row->value,
-                ];
-            });
-
-        $allMonths = collect(range(1, 12))->map(function ($m) {
-            return [
-                'number' => $m,
-                'name' => date('M', mktime(0, 0, 0, $m, 1)),
-            ];
-        });
-
-        return $allMonths->map(function ($month) use ($revenueData) {
-            $found = $revenueData->firstWhere('month', $month['number']);
-
-            return [
-                'label' => $month['name'],
-                'value' => $found ? $found['value'] : 0,
-            ];
-        });
+        return $buckets->map(fn (array $bucket) => [
+            'label' => $bucket['label'],
+            'value' => (float) $earned
+                ->filter(fn ($appointment) => $appointment->start_time->between($bucket['from'], $bucket['to']))
+                ->sum('price'),
+        ])->values();
     }
 
     public function settings()

@@ -15,6 +15,7 @@ class SubscriptionPlan extends Model
         'slug',
         'price',
         'duration_days',
+        'max_team_members',
         'description',
         'features',
         'is_active',
@@ -24,10 +25,16 @@ class SubscriptionPlan extends Model
     protected $casts = [
         'price' => 'decimal:2',
         'duration_days' => 'integer',
+        'max_team_members' => 'integer',
         'features' => 'array',
         'is_active' => 'boolean',
         'sort_order' => 'integer',
     ];
+
+    public function allowsTeamMembers(int $currentCount = 0): bool
+    {
+        return $this->max_team_members === null || $currentCount < $this->max_team_members;
+    }
 
     public function providerSubscriptions()
     {

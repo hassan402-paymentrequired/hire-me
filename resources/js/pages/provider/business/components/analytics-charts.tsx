@@ -96,13 +96,31 @@ export function PeakHoursChart({
 
     const series = useMemo(() => [{ label: 'Bookings', data }], [data]);
 
-    const primaryAxis = useMemo<AxisOptions<PeakHourPoint>>(
-        () => ({
+    const primaryAxis = useMemo<AxisOptions<PeakHourPoint>>(() => {
+        const hourByLabel = new Map(
+            data.map((point) => [point.display, point.hour]),
+        );
+        const step = data.length > 16 ? 3 : data.length > 8 ? 2 : 1;
+
+        return {
             getValue: (point) => point.display,
             scaleType: 'band',
-        }),
-        [],
-    );
+            formatters: {
+                scale: (label: string) => {
+                    const hour = hourByLabel.get(label) ?? 0;
+
+                    if (hour % step !== 0) {
+                        return '';
+                    }
+
+                    const twelveHour = hour % 12 === 0 ? 12 : hour % 12;
+
+                    return `${twelveHour}${hour < 12 ? 'a' : 'p'}`;
+                },
+                tooltip: (label: unknown) => String(label ?? ''),
+            },
+        };
+    }, [data]);
 
     const secondaryAxes = useMemo<AxisOptions<PeakHourPoint>[]>(
         () => [

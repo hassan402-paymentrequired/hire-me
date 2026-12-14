@@ -8,6 +8,7 @@ use App\Models\BookingRefund;
 use App\Models\WalletTransaction;
 use App\Services\BookingCheckoutService;
 use App\Services\PaystackService;
+use App\Services\ProviderSubscriptionCheckoutService;
 use App\Services\WithdrawalService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -95,6 +96,12 @@ class PaystackWebhookController extends Controller
     {
         $reference = $data['reference'];
         $metadata = $data['metadata'] ?? [];
+
+        if (($metadata['type'] ?? null) === ProviderSubscriptionCheckoutService::METADATA_TYPE) {
+            app(ProviderSubscriptionCheckoutService::class)->confirm($reference);
+
+            return;
+        }
 
         if (($metadata['type'] ?? null) === BookingCheckoutService::METADATA_TYPE && isset($metadata['user_id'])) {
             $this->settleBookingPayment($metadata['user_id'], $reference, $data['amount'] / 100);

@@ -25,8 +25,19 @@ import {
 } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 
+interface PricingPlan {
+    id: string;
+    name: string;
+    price: number;
+    duration_days: number;
+    description?: string | null;
+    features: string[];
+}
+
 interface WelcomeProps {
     featuredProviders: Provider[];
+    plans: PricingPlan[];
+    trialDays: number;
 }
 
 const onlinePaymentPerk = {
@@ -287,7 +298,11 @@ function HeroWaves() {
     );
 }
 
-export default function Welcome({ featuredProviders }: WelcomeProps) {
+export default function Welcome({
+    featuredProviders,
+    plans = [],
+    trialDays = 30,
+}: WelcomeProps) {
     const hasOnlinePayments =
         usePage<SharedData>().props.features?.online_payments ?? true;
     const perks = [
@@ -672,6 +687,11 @@ export default function Welcome({ featuredProviders }: WelcomeProps) {
                 </div>
             </StackSheet>
 
+            {/* Pricing */}
+            {plans.length > 0 && (
+                <PricingSection plans={plans} trialDays={trialDays} />
+            )}
+
             {/* Closing band */}
             <StackSheet className="bg-ink pt-28 pb-32 sm:pt-36 sm:pb-40">
                 <div
@@ -702,6 +722,136 @@ export default function Welcome({ featuredProviders }: WelcomeProps) {
 
             <KiroChat />
         </GuestLayout>
+    );
+}
+
+/** Plans for businesses. Only rendered while provider subscriptions are switched on. */
+function PricingSection({
+    plans,
+    trialDays,
+}: {
+    plans: PricingPlan[];
+    trialDays: number;
+}) {
+    const featuredIndex = plans.length > 1 ? plans.length - 1 : -1;
+
+    return (
+        <StackSheet
+            id="pricing"
+            className="scroll-mt-4 bg-paper pt-20 pb-24 sm:pt-24 sm:pb-28"
+        >
+            <div className="mx-auto flex max-w-[1240px] flex-col gap-10 px-4 sm:px-6">
+                <SectionTitle
+                    eyebrow="Pricing for business"
+                    title={
+                        <>
+                            One flat fee.
+                            <br />
+                            No commission.
+                        </>
+                    }
+                    text={`Try everything free for ${trialDays} days. After that, pick a plan to stay listed. You keep every naira your clients pay you.`}
+                />
+                <div className="grid gap-4 md:grid-cols-2 md:gap-6 lg:max-w-[920px]">
+                    {plans.map((plan, index) => {
+                        const isFeatured = index === featuredIndex;
+
+                        return (
+                            <article
+                                key={plan.id}
+                                className={cn(
+                                    'flex flex-col gap-6 rounded-[28px] p-7',
+                                    isFeatured
+                                        ? 'bg-forest text-white'
+                                        : 'border border-line bg-white text-ink',
+                                )}
+                            >
+                                <div className="flex flex-col gap-2">
+                                    <span
+                                        className={cn(
+                                            'text-sm font-bold',
+                                            isFeatured
+                                                ? 'text-lime'
+                                                : 'text-leaf',
+                                        )}
+                                    >
+                                        {plan.name}
+                                    </span>
+                                    <div className="flex items-baseline gap-2">
+                                        <span
+                                            className={cn(
+                                                'font-display text-6xl leading-none',
+                                                isFeatured
+                                                    ? 'text-lime'
+                                                    : 'text-forest',
+                                            )}
+                                        >
+                                            ₦{plan.price.toLocaleString()}
+                                        </span>
+                                        <span
+                                            className={cn(
+                                                'text-sm',
+                                                isFeatured
+                                                    ? 'text-sage'
+                                                    : 'text-moss',
+                                            )}
+                                        >
+                                            / month
+                                        </span>
+                                    </div>
+                                    {plan.description && (
+                                        <p
+                                            className={cn(
+                                                'text-[15px] leading-relaxed',
+                                                isFeatured
+                                                    ? 'text-white/75'
+                                                    : 'text-moss',
+                                            )}
+                                        >
+                                            {plan.description}
+                                        </p>
+                                    )}
+                                </div>
+                                <ul className="flex flex-1 flex-col gap-3">
+                                    {plan.features.map((feature) => (
+                                        <li
+                                            key={feature}
+                                            className="flex items-start gap-3 text-[15px]"
+                                        >
+                                            <Check
+                                                className={cn(
+                                                    'mt-0.5 size-4 shrink-0',
+                                                    isFeatured
+                                                        ? 'text-lime'
+                                                        : 'text-leaf',
+                                                )}
+                                            />
+                                            {feature}
+                                        </li>
+                                    ))}
+                                </ul>
+                                <Link
+                                    href={becomeProvider()}
+                                    className={cn(
+                                        'flex h-14 items-center justify-center gap-2.5 rounded-full font-bold transition',
+                                        isFeatured
+                                            ? 'bg-lime text-forest hover:bg-lime/90'
+                                            : 'bg-forest text-white hover:bg-forest-deep',
+                                    )}
+                                >
+                                    Start {trialDays}-day free trial{' '}
+                                    <ArrowRight className="size-4" />
+                                </Link>
+                            </article>
+                        );
+                    })}
+                </div>
+                <p className="text-sm text-moss">
+                    No card needed to start. Clients pay you directly, and
+                    Proxideck never takes a cut of your bookings.
+                </p>
+            </div>
+        </StackSheet>
     );
 }
 

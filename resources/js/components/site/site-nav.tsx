@@ -36,7 +36,7 @@ interface NavLink {
 }
 
 export function SiteNav({ variant = 'light' }: { variant?: SiteNavVariant }) {
-    const { auth } = usePage<SharedData>().props;
+    const { auth, features } = usePage<SharedData>().props;
     const user = auth?.user;
     const getInitials = useInitials();
     const isDark = variant === 'dark';
@@ -50,6 +50,9 @@ export function SiteNav({ variant = 'light' }: { variant?: SiteNavVariant }) {
         : [
               { title: 'Explore', href: explore.index().url },
               { title: 'For business', href: becomeProvider().url },
+              ...(features?.subscriptions
+                  ? [{ title: 'Pricing', href: `${home().url}#pricing` }]
+                  : []),
               { title: 'Help', href: contact().url },
           ];
 
@@ -140,7 +143,7 @@ export function SiteNav({ variant = 'light' }: { variant?: SiteNavVariant }) {
                                 >
                                     <Avatar className="size-9 border-2 border-lime">
                                         <AvatarImage
-                                            src={user.avatar}
+                                            src={user.avatar ?? undefined}
                                             alt={user.name}
                                         />
                                         <AvatarFallback className="bg-forest text-xs font-bold text-lime">

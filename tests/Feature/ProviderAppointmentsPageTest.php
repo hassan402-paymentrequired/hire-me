@@ -72,3 +72,21 @@ test('confirming from the list can return to the list', function () {
 
     expect($appointment->fresh()->status)->toBe('confirmed');
 });
+
+test('the appointments page can open a specific appointment', function () {
+    $provider = onboardedProvider();
+    $appointment = Appointment::factory()->create(['provider_id' => $provider->id, 'status' => 'confirmed']);
+    $otherProvidersAppointment = Appointment::factory()->create(['provider_id' => onboardedProvider()->id]);
+
+    $this->actingAs($provider)
+        ->get(route('schedule.appointments.index', ['appointment' => $appointment->id]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('focusedAppointment.id', $appointment->id)
+        );
+
+    $this->actingAs($provider)
+        ->get(route('schedule.appointments.index', ['appointment' => $otherProvidersAppointment->id]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('focusedAppointment', null)
+        );
+});

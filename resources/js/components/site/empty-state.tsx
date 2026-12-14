@@ -186,6 +186,8 @@ interface EmptyStateInsetProps {
     className?: string;
     /** Top border when the block sits under a section heading inside a card. */
     borderTop?: boolean;
+    /** Optional button under the description. */
+    action?: ReactNode;
 }
 
 /** Centered empty block inside an existing card — no extra panel background. */
@@ -195,6 +197,7 @@ export function EmptyStateInset({
     illustration = 'bookings',
     className,
     borderTop = false,
+    action,
 }: EmptyStateInsetProps) {
     return (
         <div
@@ -207,6 +210,7 @@ export function EmptyStateInset({
             {compactIllustrations[illustration]}
             <span className="text-sm font-semibold text-foreground">{title}</span>
             <span className="max-w-xs text-[13px] leading-snug text-muted-foreground">{description}</span>
+            {action}
         </div>
     );
 }

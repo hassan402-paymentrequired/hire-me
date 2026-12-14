@@ -29,19 +29,20 @@ class ScheduleController extends Controller
         return Appointment::where('provider_id', $this->managedProvider()?->id);
     }
 
-    public function calender(Request $request)
+    public function calendar(Request $request)
     {
         $provider = $this->managedProvider();
 
-        // Get date range from request or default to current week
-        $startDate = $request->input('start_date')
-            ? \Carbon\Carbon::parse($request->input('start_date'))
-            : now()->startOfWeek();
+        $startDate = rescue(
+            fn () => \Carbon\Carbon::parse($request->string('start_date')->toString() ?: 'now'),
+            now(),
+            report: false,
+        )->startOfWeek();
 
         $endDate = $startDate->copy()->endOfWeek();
 
         $appointments = $provider->appointmentsAsProvider()
-            ->with(['service', 'client', 'teamMember.user'])
+            ->with(['service', 'services', 'client', 'teamMember.user'])
             ->whereBetween('start_time', [$startDate, $endDate])
             ->orderBy('start_time', 'asc')
             ->get();
@@ -106,10 +107,17 @@ class ScheduleController extends Controller
             'cancelled' => (int) ($countsByStatus['cancelled'] ?? 0),
         ];
 
+        $focusedAppointment = $request->filled('appointment')
+            ? $provider->appointmentsAsProvider()
+                ->with(['services', 'client', 'teamMember.user'])
+                ->find($request->string('appointment')->toString())
+            : null;
+
         return Inertia::render('provider/schedule/appointments', [
             'appointments' => $appointments,
             'filters' => $request->only(['search', 'status']),
             'statusCounts' => $statusCounts,
+            'focusedAppointment' => $focusedAppointment,
         ]);
     }
 

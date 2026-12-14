@@ -28,7 +28,7 @@ export const formatDuration = (minutes: number) => {
 };
 
 const inputClass =
-    'h-12 w-full rounded-xl border border-[#0E3B2E]/15 bg-card px-3.5 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-[#C8F169]/60 dark:border-white/15';
+    'h-12 w-full rounded-xl border border-forest/15 bg-card px-3.5 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-lime/60 dark:border-white/15';
 
 function FieldError({ message }: { message?: string }) {
     return message ? (
@@ -69,16 +69,15 @@ export default function ServiceFormPanel({
     const chip =
         'h-[46px] rounded-xl px-4 text-[15px] font-bold transition-colors';
     const chipIdle =
-        'border border-[#0E3B2E]/15 text-foreground hover:bg-muted dark:border-white/15';
-    const chipActive =
-        'bg-[#0E3B2E] text-white dark:bg-[#C8F169] dark:text-[#0E3B2E]';
+        'border border-forest/15 text-foreground hover:bg-muted dark:border-white/15';
+    const chipActive = 'bg-forest text-white dark:bg-lime dark:text-forest';
 
     return (
         <aside
             aria-label={isEditing ? 'Edit service' : 'New service'}
-            className="flex w-full shrink-0 flex-col rounded-[20px] border border-[#0E3B2E]/10 bg-card shadow-[0_1px_2px_rgba(19,32,27,0.04)] lg:sticky lg:top-4 lg:w-[420px] dark:border-white/10"
+            className="flex w-full shrink-0 flex-col rounded-[20px] border border-forest/10 bg-card shadow-[0_1px_2px_rgba(19,32,27,0.04)] lg:sticky lg:top-4 lg:w-[420px] dark:border-white/10"
         >
-            <div className="flex items-center justify-between gap-3 border-b border-[#0E3B2E]/[0.08] px-7 py-5 dark:border-white/10">
+            <div className="flex items-center justify-between gap-3 border-b border-forest/[0.08] px-7 py-5 dark:border-white/10">
                 <h2 className="font-[Sora] text-xl font-semibold text-foreground">
                     {isEditing ? 'Edit service' : 'New service'}
                 </h2>
@@ -134,8 +133,8 @@ export default function ServiceFormPanel({
                         >
                             Price
                         </label>
-                        <div className="flex h-14 items-center overflow-hidden rounded-xl border border-[#0E3B2E]/15 focus-within:ring-[3px] focus-within:ring-[#C8F169]/60 dark:border-white/15">
-                            <span className="flex h-full items-center border-r border-[#0E3B2E]/10 bg-muted px-4 font-bold text-[#0E3B2E] dark:border-white/10 dark:text-[#C8F169]">
+                        <div className="flex h-14 items-center overflow-hidden rounded-xl border border-forest/15 focus-within:ring-[3px] focus-within:ring-lime/60 dark:border-white/15">
+                            <span className="flex h-full items-center border-r border-forest/10 bg-muted px-4 font-bold text-forest dark:border-white/10 dark:text-lime">
                                 ₦
                             </span>
                             <input
@@ -161,7 +160,7 @@ export default function ServiceFormPanel({
                                         e.target.checked,
                                     )
                                 }
-                                className="size-4 rounded accent-[#0E3B2E]"
+                                className="size-4 rounded accent-forest"
                             />
                             Starting price — clients see &ldquo;from ₦
                             {Number(data.price || 0).toLocaleString()}&rdquo;
@@ -224,7 +223,7 @@ export default function ServiceFormPanel({
                             </button>
                         </div>
                         {isCustomDuration && (
-                            <div className="flex h-12 items-center overflow-hidden rounded-xl border border-[#0E3B2E]/15 focus-within:ring-[3px] focus-within:ring-[#C8F169]/60 dark:border-white/15">
+                            <div className="flex h-12 items-center overflow-hidden rounded-xl border border-forest/15 focus-within:ring-[3px] focus-within:ring-lime/60 dark:border-white/15">
                                 <input
                                     type="number"
                                     min="5"
@@ -266,7 +265,7 @@ export default function ServiceFormPanel({
                                 setData('description', e.target.value)
                             }
                             placeholder="What’s included?"
-                            className="min-h-[104px] w-full rounded-xl border border-[#0E3B2E]/15 bg-card px-4 py-3 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-[#C8F169]/60 dark:border-white/15"
+                            className="min-h-[104px] w-full rounded-xl border border-forest/15 bg-card px-4 py-3 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-lime/60 dark:border-white/15"
                         />
                         <FieldError message={errors.description} />
                     </div>
@@ -296,32 +295,32 @@ export default function ServiceFormPanel({
                             className={cn(
                                 'flex h-8 w-14 shrink-0 items-center rounded-full p-1 transition-colors',
                                 isAvailable
-                                    ? 'justify-end bg-[#0E3B2E]'
-                                    : 'justify-start bg-[#D5DDD8] dark:bg-white/15',
+                                    ? 'justify-end bg-forest'
+                                    : 'justify-start bg-sage/50 dark:bg-white/15',
                             )}
                         >
                             <span
                                 className={cn(
                                     'size-6 rounded-full',
-                                    isAvailable ? 'bg-[#C8F169]' : 'bg-white',
+                                    isAvailable ? 'bg-lime' : 'bg-white',
                                 )}
                             />
                         </button>
                     </div>
                 </div>
 
-                <div className="flex gap-3 border-t border-[#0E3B2E]/[0.08] px-7 py-5 dark:border-white/10">
+                <div className="flex gap-3 border-t border-forest/[0.08] px-7 py-5 dark:border-white/10">
                     <button
                         type="button"
                         onClick={onClose}
-                        className="h-14 flex-1 rounded-xl border border-[#0E3B2E]/15 text-base font-bold text-foreground hover:bg-muted dark:border-white/15"
+                        className="h-14 flex-1 rounded-xl border border-forest/15 text-base font-bold text-foreground hover:bg-muted dark:border-white/15"
                     >
                         Cancel
                     </button>
                     <button
                         type="submit"
                         disabled={processing}
-                        className="flex h-14 flex-[1.85] items-center justify-center gap-2 rounded-xl bg-[#0E3B2E] text-base font-bold text-white hover:bg-[#0E3B2E]/90 disabled:opacity-70 dark:bg-[#C8F169] dark:text-[#0E3B2E]"
+                        className="flex h-14 flex-[1.85] items-center justify-center gap-2 rounded-xl bg-forest text-base font-bold text-white hover:bg-forest/90 disabled:opacity-70 dark:bg-lime dark:text-forest"
                     >
                         {processing && <Spinner />}
                         {isEditing ? 'Save changes' : 'Save service'}

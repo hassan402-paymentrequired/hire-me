@@ -108,9 +108,7 @@ export function AccountMenuNav({
 }: AccountMenuNavProps) {
     const { features } = usePage<SharedData>().props;
     const shouldShowBilling =
-        Boolean(features?.subscriptions) &&
-        Boolean(user.has_provider_setup) &&
-        user.business_profile?.settings?.billing_model === 'subscription';
+        Boolean(features?.subscriptions) && Boolean(user.has_provider_setup);
 
     return (
         <nav
@@ -203,13 +201,25 @@ export function AccountMobileTabs({
             .filter(({ key }) => key !== 'wallet' || user.wallet)
             .map(({ key, label, href, icon }) => ({
                 key,
-                label: label.replace('Favourite pros', 'Favourites').replace('Account settings', 'Settings'),
+                label: label
+                    .replace('Favourite pros', 'Favourites')
+                    .replace('Account settings', 'Settings'),
                 href,
                 icon,
             })),
         user.can_access_provider_workspace
-            ? { key: 'business', label: 'Business', href: business.dashboard().url, icon: Briefcase }
-            : { key: 'become', label: 'Become a pro', href: becomeProvider().url, icon: Briefcase },
+            ? {
+                  key: 'business',
+                  label: 'Business',
+                  href: business.dashboard().url,
+                  icon: Briefcase,
+              }
+            : {
+                  key: 'become',
+                  label: 'Become a pro',
+                  href: becomeProvider().url,
+                  icon: Briefcase,
+              },
     ];
 
     return (

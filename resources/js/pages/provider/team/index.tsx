@@ -9,7 +9,6 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { TeamInviteDialog } from './components/team-invite-dialog';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -17,12 +16,14 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import AppLayout from '@/layouts/app-layout';
-import { copyTextToClipboard, toAbsoluteUrl } from '@/lib/utils';
+import { cn, copyTextToClipboard, toAbsoluteUrl } from '@/lib/utils';
 import business from '@/routes/business';
 import team from '@/routes/business/team';
-import { BreadcrumbItem } from '@/types';
-import { Head, router, useForm } from '@inertiajs/react';
+import { BreadcrumbItem, SharedData } from '@/types';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
+import { gooeyToast as toast } from 'goey-toast';
 import { useRef, useState } from 'react';
+import { TeamInviteDialog } from './components/team-invite-dialog';
 
 interface TeamMember {
     id: string;
@@ -45,6 +46,7 @@ interface TeamMember {
 interface Stats {
     active: number;
     total: number;
+    invited: number;
     deactivated: number;
     staffs: number;
     admins: number;
@@ -66,8 +68,8 @@ const breadcrumbs: BreadcrumbItem[] = [
         href: business.dashboard().url,
     },
     {
-        title: 'Team Members',
-        href: '',
+        title: 'Team',
+        href: team.index().url,
     },
 ];
 
@@ -77,6 +79,7 @@ export default function TeamIndex({
     providerInvitationLink,
     filters,
 }: Props) {
+    const { auth } = usePage<SharedData>().props;
     const [deletingMember, setDeletingMember] = useState<TeamMember | null>(
         null,
     );
@@ -123,7 +126,7 @@ export default function TeamIndex({
         debounceRef.current = setTimeout(() => {
             router.get(
                 team.index().url,
-                { ...filters, search: value, role },
+                { search: value, role },
                 { preserveState: true, replace: true, preserveScroll: true },
             );
         }, 500);
@@ -135,7 +138,7 @@ export default function TeamIndex({
         setRole(normalizedRole);
         router.get(
             team.index().url,
-            { ...filters, search, role: normalizedRole },
+            { search, role: normalizedRole },
             { preserveState: true, replace: true, preserveScroll: true },
         );
     };
@@ -144,14 +147,19 @@ export default function TeamIndex({
         const link = toAbsoluteUrl(providerInvitationLink);
         const copied = link ? await copyTextToClipboard(link) : false;
 
-        if (copied) {
-            setCopiedInviteLink(true);
-            window.setTimeout(() => setCopiedInviteLink(false), 2000);
+        if (!copied) {
+            toast.error('Couldn’t copy the link. Try again.');
+
+            return;
         }
+
+        toast.success('Invite link copied');
+        setCopiedInviteLink(true);
+        window.setTimeout(() => setCopiedInviteLink(false), 2000);
     };
 
     const card =
-        'rounded-[20px] border border-[#0E3B2E]/10 bg-card shadow-[0_1px_2px_rgba(19,32,27,0.04)] dark:border-white/10';
+        'rounded-[20px] border border-forest/10 bg-card dark:border-white/10';
     const initials = (name: string) =>
         name
             .split(' ')
@@ -160,6 +168,16 @@ export default function TeamIndex({
             .map((word) => word[0])
             .join('')
             .toUpperCase();
+
+    const joinedLabel = (member: TeamMember) => {
+        if (member.accepted_at) {
+            return `Joined ${new Date(member.accepted_at).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}`;
+        }
+
+        return member.invited_at
+            ? `Invited ${new Date(member.invited_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`
+            : '—';
+    };
 
     const statusOf = (member: TeamMember) =>
         !member.accepted_at
@@ -172,19 +190,12 @@ export default function TeamIndex({
               ? {
                     label: 'Active',
                     className:
-                        'bg-[#E6F4EC] text-[#1F6B43] dark:bg-[#0E3B2E] dark:text-[#C8F169]',
+                        'bg-mint text-leaf dark:bg-forest dark:text-lime',
                 }
               : {
                     label: 'Deactivated',
                     className: 'bg-muted text-muted-foreground',
                 };
-
-    const statCards = [
-        { icon: 'people', label: 'Team size', value: stats.total },
-        { icon: 'user-tick', label: 'Active', value: stats.active },
-        { icon: 'shield-tick', label: 'Admins', value: stats.admins },
-        { icon: 'user', label: 'Staff', value: stats.staffs },
-    ];
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -203,12 +214,12 @@ export default function TeamIndex({
                             Invite people to take bookings under your business.
                         </span>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
                         <button
                             type="button"
                             onClick={handleCopyInviteLink}
                             disabled={!providerInvitationLink}
-                            className="flex h-11 items-center gap-2 rounded-xl border border-[#0E3B2E]/15 bg-card px-4 text-sm font-semibold text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/15"
+                            className="flex h-11 items-center justify-center gap-2 rounded-xl border border-forest/15 bg-card px-4 text-sm font-semibold text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/15"
                         >
                             <KeenIcon name="copy" className="text-lg" />
                             {copiedInviteLink
@@ -218,7 +229,7 @@ export default function TeamIndex({
                         <button
                             type="button"
                             onClick={() => setInviteOptionsOpen(true)}
-                            className="flex h-11 items-center gap-2 rounded-xl bg-[#0E3B2E] px-[18px] text-sm font-semibold text-white hover:bg-[#0E3B2E]/90 dark:bg-[#C8F169] dark:text-[#0E3B2E]"
+                            className="flex h-11 items-center justify-center gap-2 rounded-xl bg-forest px-[18px] text-sm font-semibold text-white hover:bg-forest/90 dark:bg-lime dark:text-forest"
                         >
                             <KeenIcon name="plus" className="text-lg" />
                             Invite member
@@ -226,37 +237,35 @@ export default function TeamIndex({
                     </div>
                 </header>
 
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
-                    {statCards.map((stat) => (
-                        <div
-                            key={stat.label}
-                            className={`${card} flex items-center gap-3.5 p-[18px]`}
-                        >
-                            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#E6F4EC] text-[#0E3B2E] dark:bg-[#0E3B2E] dark:text-[#C8F169]">
-                                <KeenIcon
-                                    name={stat.icon}
-                                    className="text-[22px]"
-                                />
-                            </div>
-                            <div className="flex flex-col gap-0.5">
-                                <span className="text-[13px] text-muted-foreground">
-                                    {stat.label}
-                                </span>
-                                <span className="font-[Sora] text-[22px] font-bold text-foreground">
-                                    {stat.value}
-                                </span>
-                            </div>
-                        </div>
-                    ))}
-                </div>
+                {stats.total > 0 && (
+                    <div className="flex flex-wrap items-center gap-2 text-[13px]">
+                        <span className="rounded-full bg-mint px-3 py-1.5 font-bold text-forest dark:bg-forest dark:text-lime">
+                            {stats.total}{' '}
+                            {stats.total === 1 ? 'member' : 'members'}
+                        </span>
+                        <span className="rounded-full bg-muted px-3 py-1.5 font-semibold text-foreground">
+                            {stats.active} active
+                        </span>
+                        {stats.invited > 0 && (
+                            <span className="rounded-full bg-amber-50 px-3 py-1.5 font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                                {stats.invited} waiting to join
+                            </span>
+                        )}
+                        <span className="rounded-full bg-muted px-3 py-1.5 font-semibold text-muted-foreground">
+                            {stats.admins}{' '}
+                            {stats.admins === 1 ? 'admin' : 'admins'} ·{' '}
+                            {stats.staffs} staff
+                        </span>
+                    </div>
+                )}
 
                 {/* Members */}
                 <section className={`${card} overflow-hidden`}>
-                    <div className="flex flex-wrap items-center gap-3 px-[18px] py-3.5">
+                    <div className="flex flex-wrap items-center gap-3 p-3 md:px-[18px] md:py-3.5">
                         <div
                             role="tablist"
                             aria-label="Filter by role"
-                            className="flex gap-1 rounded-xl bg-muted p-1"
+                            className="grid w-full grid-cols-3 gap-1 rounded-xl bg-muted p-1 sm:flex sm:w-auto"
                         >
                             {[
                                 { value: '', label: 'All' },
@@ -273,7 +282,7 @@ export default function TeamIndex({
                                     }
                                     className={
                                         role === option.value
-                                            ? 'h-[38px] rounded-[9px] bg-[#0E3B2E] px-3.5 text-[13px] font-bold text-white dark:bg-[#C8F169] dark:text-[#0E3B2E]'
+                                            ? 'h-[38px] rounded-[9px] bg-forest px-3.5 text-[13px] font-bold text-white dark:bg-lime dark:text-forest'
                                             : 'h-[38px] rounded-[9px] px-3.5 text-[13px] font-bold text-muted-foreground hover:text-foreground'
                                     }
                                 >
@@ -281,8 +290,8 @@ export default function TeamIndex({
                                 </button>
                             ))}
                         </div>
-                        <div className="flex-1" />
-                        <label className="flex h-10 flex-[0_1_260px] items-center gap-2.5 rounded-[10px] bg-muted px-3 text-muted-foreground">
+                        <div className="hidden flex-1 sm:block" />
+                        <label className="flex h-10 w-full items-center gap-2.5 rounded-[10px] bg-muted px-3 text-muted-foreground sm:w-auto sm:flex-[0_1_260px]">
                             <KeenIcon name="magnifier" className="text-base" />
                             <input
                                 type="search"
@@ -295,7 +304,7 @@ export default function TeamIndex({
                         </label>
                     </div>
 
-                    <div className="hidden gap-4 border-t border-[#0E3B2E]/[0.07] bg-muted/40 px-[22px] py-2.5 text-xs font-bold tracking-[0.06em] text-muted-foreground uppercase md:flex dark:border-white/10">
+                    <div className="hidden gap-4 border-t border-forest/[0.07] bg-muted/40 px-[22px] py-2.5 text-xs font-bold tracking-[0.06em] text-muted-foreground uppercase md:flex dark:border-white/10">
                         <span className="flex-[1_1_240px]">Member</span>
                         <span className="w-[90px]">Role</span>
                         <span className="w-[110px]">Status</span>
@@ -305,10 +314,10 @@ export default function TeamIndex({
                     </div>
 
                     {teamMembers.length === 0 ? (
-                        <div className="flex flex-col items-center gap-2 border-t border-[#0E3B2E]/[0.07] py-14 text-center dark:border-white/10">
+                        <div className="flex flex-col items-center gap-2 border-t border-forest/[0.07] py-14 text-center dark:border-white/10">
                             <KeenIcon
                                 name="people"
-                                className="text-3xl text-[#A9C7B8]"
+                                className="text-3xl text-sage"
                             />
                             <span className="text-sm font-semibold text-foreground">
                                 No team members yet
@@ -322,143 +331,172 @@ export default function TeamIndex({
                         <ul>
                             {teamMembers.map((member) => {
                                 const status = statusOf(member);
+                                const isSelf =
+                                    String(member.user.id) ===
+                                    String(auth.user.id);
 
                                 return (
                                     <li
                                         key={member.id}
-                                        className="flex flex-wrap items-center gap-4 border-t border-[#0E3B2E]/[0.07] px-[22px] py-3.5 dark:border-white/10"
+                                        className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 border-t border-forest/[0.07] px-4 py-3.5 md:flex md:gap-4 md:px-[22px] dark:border-white/10"
                                     >
-                                        <div className="flex min-w-0 flex-[1_1_240px] items-center gap-3">
+                                        <div className="flex min-w-0 items-center gap-3 md:flex-[1_1_240px]">
                                             <div
-                                                className={
+                                                className={cn(
+                                                    'flex size-[42px] shrink-0 items-center justify-center rounded-full text-sm font-bold',
                                                     member.role === 'admin'
-                                                        ? 'flex size-[42px] shrink-0 items-center justify-center rounded-full bg-[#0E3B2E] text-sm font-bold text-[#C8F169]'
-                                                        : 'flex size-[42px] shrink-0 items-center justify-center rounded-full bg-[#E6F4EC] text-sm font-bold text-[#0E3B2E] dark:bg-[#0E3B2E] dark:text-[#C8F169]'
-                                                }
+                                                        ? 'bg-forest text-lime'
+                                                        : 'bg-mint text-forest dark:bg-forest dark:text-lime',
+                                                )}
                                             >
                                                 {initials(member.user.name)}
                                             </div>
                                             <div className="flex min-w-0 flex-col gap-0.5">
                                                 <span className="truncate text-[15px] font-bold text-foreground">
                                                     {member.user.name}
+                                                    {isSelf && (
+                                                        <span className="ml-1.5 text-xs font-semibold text-muted-foreground">
+                                                            (you)
+                                                        </span>
+                                                    )}
                                                 </span>
                                                 <span className="truncate text-[13px] text-muted-foreground">
                                                     {member.user.email}
                                                 </span>
                                             </div>
                                         </div>
-                                        <div className="w-[90px]">
-                                            <span
-                                                className={
-                                                    member.role === 'admin'
-                                                        ? 'rounded-full bg-[#0E3B2E] px-2.5 py-1 text-xs font-bold text-[#C8F169]'
-                                                        : 'rounded-full bg-muted px-2.5 py-1 text-xs font-bold text-muted-foreground'
-                                                }
-                                            >
-                                                {member.role === 'admin'
-                                                    ? 'Admin'
-                                                    : 'Staff'}
-                                            </span>
-                                        </div>
-                                        <div className="w-[110px]">
-                                            <span
-                                                className={`rounded-full px-2.5 py-1 text-xs font-bold ${status.className}`}
-                                            >
-                                                {status.label}
-                                            </span>
-                                        </div>
-                                        <span className="w-[110px] text-[13px] text-muted-foreground">
-                                            <b className="text-foreground">
-                                                {member.appointments_count}
-                                            </b>{' '}
-                                            bookings
-                                        </span>
-                                        <span className="w-[130px] text-[13px] text-muted-foreground">
-                                            {member.accepted_at
-                                                ? new Date(
-                                                      member.accepted_at,
-                                                  ).toLocaleDateString(
-                                                      'en-GB',
-                                                      {
-                                                          month: 'short',
-                                                          year: 'numeric',
-                                                      },
-                                                  )
-                                                : member.invited_at
-                                                  ? `Invited ${new Date(member.invited_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`
-                                                  : '—'}
-                                        </span>
-                                        <DropdownMenu>
-                                            <DropdownMenuTrigger asChild>
-                                                <button
-                                                    type="button"
-                                                    aria-label={`Actions for ${member.user.name}`}
-                                                    disabled={processing}
-                                                    className="flex size-10 items-center justify-center rounded-[10px] border border-[#0E3B2E]/12 text-muted-foreground hover:bg-muted dark:border-white/15"
-                                                >
-                                                    <KeenIcon
-                                                        name="dots-horizontal"
-                                                        className="text-lg"
-                                                    />
-                                                </button>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent align="end">
-                                                <DropdownMenuItem
-                                                    onClick={() =>
-                                                        handleRoleUpdate(
-                                                            member,
-                                                            member.role ===
-                                                                'admin'
-                                                                ? 'staff'
-                                                                : 'admin',
-                                                        )
-                                                    }
-                                                >
-                                                    <KeenIcon
-                                                        name="shield-tick"
-                                                        className="mr-2 text-sm"
-                                                    />
-                                                    {member.role === 'admin'
-                                                        ? 'Make staff'
-                                                        : 'Make admin'}
-                                                </DropdownMenuItem>
-                                                {member.accepted_at && (
-                                                    <DropdownMenuItem
-                                                        onClick={() =>
-                                                            handleToggleActive(
-                                                                member,
-                                                            )
-                                                        }
+
+                                        <div className="md:order-last">
+                                            {isSelf ? (
+                                                <span className="block md:w-10" />
+                                            ) : (
+                                                <DropdownMenu>
+                                                    <DropdownMenuTrigger
+                                                        asChild
                                                     >
-                                                        <KeenIcon
-                                                            name={
-                                                                member.is_active
-                                                                    ? 'cross-circle'
-                                                                    : 'check-circle'
+                                                        <button
+                                                            type="button"
+                                                            aria-label={`Actions for ${member.user.name}`}
+                                                            disabled={
+                                                                processing
                                                             }
-                                                            className="mr-2 text-sm"
-                                                        />
-                                                        {member.is_active
-                                                            ? 'Deactivate'
-                                                            : 'Activate'}
-                                                    </DropdownMenuItem>
-                                                )}
-                                                <DropdownMenuItem
-                                                    onClick={() =>
-                                                        setDeletingMember(
-                                                            member,
-                                                        )
-                                                    }
-                                                    className="text-destructive"
+                                                            className="flex size-10 items-center justify-center rounded-[10px] border border-forest/12 text-muted-foreground hover:bg-muted dark:border-white/15"
+                                                        >
+                                                            <KeenIcon
+                                                                name="dots-horizontal"
+                                                                className="text-lg"
+                                                            />
+                                                        </button>
+                                                    </DropdownMenuTrigger>
+                                                    <DropdownMenuContent align="end">
+                                                        <DropdownMenuItem
+                                                            onClick={() =>
+                                                                handleRoleUpdate(
+                                                                    member,
+                                                                    member.role ===
+                                                                        'admin'
+                                                                        ? 'staff'
+                                                                        : 'admin',
+                                                                )
+                                                            }
+                                                        >
+                                                            <KeenIcon
+                                                                name="shield-tick"
+                                                                className="mr-2 text-sm"
+                                                            />
+                                                            {member.role ===
+                                                            'admin'
+                                                                ? 'Make staff'
+                                                                : 'Make admin'}
+                                                        </DropdownMenuItem>
+                                                        {member.accepted_at && (
+                                                            <DropdownMenuItem
+                                                                onClick={() =>
+                                                                    handleToggleActive(
+                                                                        member,
+                                                                    )
+                                                                }
+                                                            >
+                                                                <KeenIcon
+                                                                    name={
+                                                                        member.is_active
+                                                                            ? 'cross-circle'
+                                                                            : 'check-circle'
+                                                                    }
+                                                                    className="mr-2 text-sm"
+                                                                />
+                                                                {member.is_active
+                                                                    ? 'Deactivate'
+                                                                    : 'Activate'}
+                                                            </DropdownMenuItem>
+                                                        )}
+                                                        <DropdownMenuItem
+                                                            onClick={() =>
+                                                                setDeletingMember(
+                                                                    member,
+                                                                )
+                                                            }
+                                                            className="text-destructive"
+                                                        >
+                                                            <KeenIcon
+                                                                name="trash"
+                                                                className="mr-2 text-sm"
+                                                            />
+                                                            Remove from team
+                                                        </DropdownMenuItem>
+                                                    </DropdownMenuContent>
+                                                </DropdownMenu>
+                                            )}
+                                        </div>
+
+                                        <div className="col-span-2 flex flex-wrap items-center gap-x-2 gap-y-1.5 pl-[54px] text-[13px] text-muted-foreground md:contents">
+                                            <span className="md:w-[90px]">
+                                                <span
+                                                    className={cn(
+                                                        'rounded-full px-2.5 py-1 text-xs font-bold',
+                                                        member.role === 'admin'
+                                                            ? 'bg-forest text-lime'
+                                                            : 'bg-muted text-muted-foreground',
+                                                    )}
                                                 >
-                                                    <KeenIcon
-                                                        name="trash"
-                                                        className="mr-2 text-sm"
-                                                    />
-                                                    Remove from team
-                                                </DropdownMenuItem>
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
+                                                    {member.role === 'admin'
+                                                        ? 'Admin'
+                                                        : 'Staff'}
+                                                </span>
+                                            </span>
+                                            <span className="md:w-[110px]">
+                                                <span
+                                                    className={cn(
+                                                        'rounded-full px-2.5 py-1 text-xs font-bold',
+                                                        status.className,
+                                                    )}
+                                                >
+                                                    {status.label}
+                                                </span>
+                                            </span>
+                                            <span className="flex basis-full flex-wrap gap-x-2 md:contents">
+                                                <span className="md:w-[110px]">
+                                                    <b className="text-foreground">
+                                                        {
+                                                            member.appointments_count
+                                                        }
+                                                    </b>{' '}
+                                                    {member.appointments_count ===
+                                                    1
+                                                        ? 'booking'
+                                                        : 'bookings'}
+                                                </span>
+                                                <span className="md:w-[130px]">
+                                                    <span
+                                                        aria-hidden
+                                                        className="mr-2 md:hidden"
+                                                    >
+                                                        ·
+                                                    </span>
+                                                    {joinedLabel(member)}
+                                                </span>
+                                            </span>
+                                        </div>
                                     </li>
                                 );
                             })}

@@ -9,20 +9,20 @@ use App\Models\User;
 use App\Notifications\InviteUserNotification;
 use App\Notifications\TeamMemberAcceptInvitationNotification;
 use App\Notifications\TeamMemberInvitationNotification;
+use App\Services\ProviderLogService;
 use App\Services\ProviderTeamInvitationService;
+use App\Support\Subscriptions\SubscriptionFeature;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
-use App\Services\ProviderLogService;
 
 class TeamMemberController extends Controller
 {
     public function __construct(
         private ProviderTeamInvitationService $providerTeamInvitationService,
-    ) {
-    }
+    ) {}
 
     /**
      * Display team members list
@@ -40,8 +40,8 @@ class TeamMemberController extends Controller
             ->withCount('appointments')
             ->when($search, function ($query, $search) {
                 $query->whereHas('user', function ($q) use ($search) {
-                    $q->whereLike('users.name', $search)
-                        ->orWhereLike('users.email', $search);
+                    $q->whereLike('users.name', "%{$search}%")
+                        ->orWhereLike('users.email', "%{$search}%");
                 });
             })
             ->when($role, function ($query, $role) {
@@ -50,15 +50,15 @@ class TeamMemberController extends Controller
             ->orderBy('created_at', 'desc')
             ->get();
 
-        $stats = TeamMember::where('provider_id', $provider->id)
-            ->selectRaw("
-        COUNT(*) as total,
-        SUM(is_active) as active,
-        SUM(is_active = 0) as deactivated,
-        SUM(role = 'staff') as staffs,
-        SUM(role = 'admin') as admins
-    ")
-            ->first();
+        $members = TeamMember::where('provider_id', $provider->id)->get(['role', 'is_active', 'accepted_at']);
+        $stats = [
+            'total' => $members->count(),
+            'active' => $members->filter(fn (TeamMember $member) => $member->is_active && $member->accepted_at)->count(),
+            'invited' => $members->whereNull('accepted_at')->count(),
+            'deactivated' => $members->filter(fn (TeamMember $member) => ! $member->is_active && $member->accepted_at)->count(),
+            'staffs' => $members->where('role', 'staff')->count(),
+            'admins' => $members->where('role', 'admin')->count(),
+        ];
 
         return Inertia::render('provider/team/index', [
             'teamMembers' => $teamMembers,
@@ -89,6 +89,10 @@ class TeamMemberController extends Controller
             'email' => 'required|email',
             'role' => 'required|in:admin,staff',
         ]);
+
+        if (! SubscriptionFeature::canAddTeamMember(auth()->user())) {
+            return back()->with('error-toast', 'Your plan does not include team members. Upgrade to Pro on the Billing page to add staff.');
+        }
 
         $provider = auth()->user();
         $user = User::where('email', $request->email)->first();
@@ -160,6 +164,10 @@ class TeamMemberController extends Controller
             'role' => 'required|in:admin,staff',
         ]);
 
+        if (! SubscriptionFeature::canAddTeamMember(auth()->user())) {
+            return back()->with('error-toast', 'Your plan does not include team members. Upgrade to Pro on the Billing page to add staff.');
+        }
+
         try {
             DB::beginTransaction();
             $user = User::where('email', $request->email)->first();
@@ -212,11 +220,11 @@ class TeamMemberController extends Controller
     public function acceptInvite(Request $request, string $link)
     {
         $member = TeamMember::query()->where('invitation_link', $link)
-        ->where('invitation_expires_at', '>', now())
-        ->with(['user', 'provider', 'inviter'])
-        ->first();
+            ->where('invitation_expires_at', '>', now())
+            ->with(['user', 'provider', 'inviter'])
+            ->first();
 
-        if(!$member){
+        if (! $member) {
             abort(404);
         }
 
@@ -235,7 +243,7 @@ class TeamMemberController extends Controller
 
             ProviderLogService::log(
                 $member->provider_id,
-                'Invitation accepted by ' . $member->user->name,
+                'Invitation accepted by '.$member->user->name,
                 'Team invitation accepted'
             );
 

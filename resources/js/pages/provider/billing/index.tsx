@@ -1,17 +1,11 @@
 import KeenIcon from '@/components/keen-icon';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
 import AppLayout from '@/layouts/app-layout';
 import { cn } from '@/lib/utils';
 import business from '@/routes/business';
-import { BreadcrumbItem } from '@/types';
-import { Head, Link, router, useForm } from '@inertiajs/react';
-import { differenceInCalendarDays, format, parseISO } from 'date-fns';
+import { BreadcrumbItem, type SubscriptionStatus } from '@/types';
+import { Head, useForm } from '@inertiajs/react';
+import { format, parseISO } from 'date-fns';
 
 interface Plan {
     id: string;
@@ -37,10 +31,8 @@ interface SubscriptionSummary {
 }
 
 const defaultPlanFeatures = [
+    'Listed on the Proxideck marketplace',
     'Unlimited bookings',
-    'Booking widget for your website',
-    'Team members',
-    'Analytics',
 ];
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -49,12 +41,12 @@ const breadcrumbs: BreadcrumbItem[] = [
 ];
 
 export default function ProviderBillingPage({
-    billingModel,
+    status,
     plans,
     currentSubscription,
     history,
 }: {
-    billingModel: 'commission' | 'subscription';
+    status: SubscriptionStatus;
     plans: Plan[];
     currentSubscription: SubscriptionSummary | null;
     history: Array<{
@@ -71,42 +63,42 @@ export default function ProviderBillingPage({
     const subscribe = (planId: string) => {
         form.setData('plan_id', planId);
         form.transform(() => ({ plan_id: planId }));
-        form.post('/business/billing/subscribe', { preserveScroll: true });
+        form.post(business.billing.subscribe().url, { preserveScroll: true });
     };
 
-    const cancelSubscription = () => {
-        if (
-            confirm(
-                'Cancel your subscription? It stays active until the end of the current period.',
-            )
-        ) {
-            router.post(
-                '/business/billing/cancel',
-                {},
-                { preserveScroll: true },
-            );
-        }
-    };
-
-    const isSubscription = billingModel === 'subscription';
-    const daysLeft = currentSubscription
-        ? Math.max(
-              differenceInCalendarDays(
-                  parseISO(currentSubscription.ends_at),
-                  new Date(),
-              ),
-              0,
-          )
-        : 0;
+    const daysLeft = status.days_left ?? 0;
+    const statusCopy = {
+        active: {
+            title: `You’re on ${status.plan_name ?? 'a paid plan'}`,
+            body: status.ends_at
+                ? `Paid until ${format(parseISO(status.ends_at), 'd MMM yyyy')}. Pay again any time to add another month.`
+                : 'Your plan is active.',
+            badge: `${daysLeft} day${daysLeft === 1 ? '' : 's'} left`,
+            tone: 'ok',
+        },
+        trial: {
+            title: 'You’re on your free trial',
+            body: status.ends_at
+                ? `Everything is included until ${format(parseISO(status.ends_at), 'd MMM yyyy')}. Pick a plan before then to keep taking bookings.`
+                : 'Everything is included during your trial.',
+            badge: `${daysLeft} day${daysLeft === 1 ? '' : 's'} left`,
+            tone: daysLeft <= 5 ? 'warn' : 'ok',
+        },
+        expired: {
+            title: 'Your business is paused',
+            body: 'Clients can’t find or book you until you pick a plan. Your existing bookings are not affected.',
+            badge: 'Not taking bookings',
+            tone: 'danger',
+        },
+        disabled: {
+            title: 'Plans are not switched on',
+            body: '',
+            badge: '',
+            tone: 'ok',
+        },
+    }[status.state];
     const card =
         'rounded-[20px] border border-[#0E3B2E]/10 bg-card shadow-[0_1px_2px_rgba(19,32,27,0.04)] dark:border-white/10';
-    const cheapestPerDay = plans.length
-        ? Math.min(
-              ...plans.map(
-                  (plan) => plan.price / Math.max(plan.duration_days, 1),
-              ),
-          )
-        : 0;
     const formatDate = (value: string) => format(parseISO(value), 'd MMM yyyy');
 
     return (
@@ -122,18 +114,28 @@ export default function ProviderBillingPage({
                         Billing
                     </h1>
                     <span className="text-sm text-muted-foreground">
-                        Your plan and how Proxideck charges you.
+                        Your Proxideck plan. Clients still pay you directly at
+                        the visit.
                     </span>
                 </header>
 
-                {/* Billing model */}
+                {/* Plan status */}
                 <section
                     className={cn(
                         card,
                         'flex flex-wrap items-center gap-4 px-5 py-[18px]',
+                        statusCopy.tone === 'danger' &&
+                            'border-destructive/30 bg-destructive/5',
                     )}
                 >
-                    <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#E6F4EC] text-[#0E3B2E] dark:bg-[#0E3B2E] dark:text-[#C8F169]">
+                    <div
+                        className={cn(
+                            'flex size-11 shrink-0 items-center justify-center rounded-xl',
+                            statusCopy.tone === 'danger'
+                                ? 'bg-destructive/10 text-destructive'
+                                : 'bg-[#E6F4EC] text-[#0E3B2E] dark:bg-[#0E3B2E] dark:text-[#C8F169]',
+                        )}
+                    >
                         <KeenIcon
                             name="receipt-square"
                             className="text-[22px]"
@@ -141,31 +143,27 @@ export default function ProviderBillingPage({
                     </div>
                     <div className="flex flex-[1_1_300px] flex-col gap-0.5">
                         <span className="text-[15px] font-bold text-foreground">
-                            {isSubscription
-                                ? 'You’re on a subscription'
-                                : 'You pay a 10% commission per booking'}
+                            {statusCopy.title}
                         </span>
                         <span className="text-[13px] text-muted-foreground">
-                            {isSubscription
-                                ? currentSubscription
-                                    ? `No commission on bookings. Renews on ${formatDate(currentSubscription.ends_at)}.`
-                                    : 'No commission on bookings once you activate a plan below.'
-                                : 'Switch to a subscription in Booking rules to pay a flat fee instead.'}
+                            {statusCopy.body}
                         </span>
                     </div>
-                    {isSubscription && currentSubscription ? (
-                        <span className="rounded-full bg-[#E6F4EC] px-2.5 py-1 text-xs font-bold text-[#1F6B43] dark:bg-[#0E3B2E] dark:text-[#C8F169]">
-                            Renews in {daysLeft} day{daysLeft === 1 ? '' : 's'}
-                        </span>
-                    ) : !isSubscription ? (
-                        <Link
-                            href={business.settings.advanced()}
-                            className="flex h-10 items-center rounded-xl border border-[#0E3B2E]/15 px-3.5 text-sm font-bold text-foreground hover:bg-muted dark:border-white/15"
-                            prefetch
+                    {statusCopy.badge && (
+                        <span
+                            className={cn(
+                                'rounded-full px-2.5 py-1 text-xs font-bold',
+                                statusCopy.tone === 'ok' &&
+                                    'bg-[#E6F4EC] text-[#1F6B43] dark:bg-[#0E3B2E] dark:text-[#C8F169]',
+                                statusCopy.tone === 'warn' &&
+                                    'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
+                                statusCopy.tone === 'danger' &&
+                                    'bg-destructive/10 text-destructive',
+                            )}
                         >
-                            Change billing model
-                        </Link>
-                    ) : null}
+                            {statusCopy.badge}
+                        </span>
+                    )}
                 </section>
 
                 {/* Plans */}
@@ -173,11 +171,6 @@ export default function ProviderBillingPage({
                     {plans.map((plan) => {
                         const isCurrent =
                             currentSubscription?.plan?.id === plan.id;
-                        const isBestValue =
-                            plans.length > 1 &&
-                            plan.price / Math.max(plan.duration_days, 1) ===
-                                cheapestPerDay &&
-                            !isCurrent;
 
                         return (
                             <article
@@ -198,18 +191,9 @@ export default function ProviderBillingPage({
                                     >
                                         {plan.name}
                                     </span>
-                                    {(isCurrent || isBestValue) && (
-                                        <span
-                                            className={cn(
-                                                'rounded-full px-2.5 py-1 text-xs font-bold',
-                                                isCurrent
-                                                    ? 'bg-[#C8F169] text-[#0E3B2E]'
-                                                    : 'bg-[#E6F4EC] text-[#1F6B43] dark:bg-[#0E3B2E] dark:text-[#C8F169]',
-                                            )}
-                                        >
-                                            {isCurrent
-                                                ? 'Current plan'
-                                                : 'Best value'}
+                                    {isCurrent && (
+                                        <span className="rounded-full bg-[#C8F169] px-2.5 py-1 text-xs font-bold text-[#0E3B2E]">
+                                            Current plan
                                         </span>
                                     )}
                                 </div>
@@ -232,9 +216,21 @@ export default function ProviderBillingPage({
                                                 : 'text-muted-foreground',
                                         )}
                                     >
-                                        / {plan.duration_days} days
+                                        / month
                                     </span>
                                 </div>
+                                {plan.description && (
+                                    <p
+                                        className={cn(
+                                            '-mt-2 text-[13px]',
+                                            isCurrent
+                                                ? 'text-white/70'
+                                                : 'text-muted-foreground',
+                                        )}
+                                    >
+                                        {plan.description}
+                                    </p>
+                                )}
                                 <ul className="flex flex-1 flex-col gap-2.5">
                                     {(plan.features?.length
                                         ? plan.features
@@ -265,51 +261,32 @@ export default function ProviderBillingPage({
                                         </li>
                                     ))}
                                 </ul>
-                                {isCurrent ? (
-                                    <DropdownMenu>
-                                        <DropdownMenuTrigger asChild>
-                                            <button
-                                                type="button"
-                                                className="h-12 rounded-xl bg-[#C8F169] text-sm font-bold text-[#0E3B2E] hover:bg-[#C8F169]/90"
-                                            >
-                                                Manage plan
-                                            </button>
-                                        </DropdownMenuTrigger>
-                                        <DropdownMenuContent
-                                            align="center"
-                                            className="w-[var(--radix-dropdown-menu-trigger-width)]"
-                                        >
-                                            <DropdownMenuItem
-                                                onClick={cancelSubscription}
-                                                className="text-destructive"
-                                            >
-                                                <KeenIcon
-                                                    name="cross-circle"
-                                                    className="mr-2 text-sm"
-                                                />
-                                                Cancel subscription
-                                            </DropdownMenuItem>
-                                        </DropdownMenuContent>
-                                    </DropdownMenu>
-                                ) : (
-                                    <button
-                                        type="button"
-                                        disabled={
-                                            !isSubscription || form.processing
-                                        }
-                                        onClick={() => subscribe(plan.id)}
-                                        className="flex h-12 items-center justify-center gap-2 rounded-xl border border-[#0E3B2E]/15 text-sm font-bold text-foreground hover:bg-muted disabled:opacity-60 dark:border-white/15"
-                                    >
-                                        {form.processing &&
-                                            form.data.plan_id === plan.id && (
-                                                <Spinner />
-                                            )}
-                                        {!isSubscription
-                                            ? 'Switch billing model first'
-                                            : currentSubscription
-                                              ? `Switch to ${plan.name}`
-                                              : 'Activate plan'}
-                                    </button>
+                                <button
+                                    type="button"
+                                    disabled={form.processing}
+                                    onClick={() => subscribe(plan.id)}
+                                    className={cn(
+                                        'flex h-12 items-center justify-center gap-2 rounded-xl text-sm font-bold disabled:opacity-60',
+                                        isCurrent
+                                            ? 'bg-[#C8F169] text-[#0E3B2E] hover:bg-[#C8F169]/90'
+                                            : 'border border-[#0E3B2E]/15 text-foreground hover:bg-muted dark:border-white/15',
+                                    )}
+                                >
+                                    {form.processing &&
+                                        form.data.plan_id === plan.id && (
+                                            <Spinner />
+                                        )}
+                                    {isCurrent
+                                        ? 'Pay for another month'
+                                        : currentSubscription
+                                          ? `Switch to ${plan.name}`
+                                          : `Pay ₦${plan.price.toLocaleString()} with Paystack`}
+                                </button>
+                                {!isCurrent && currentSubscription && (
+                                    <span className="-mt-2 text-center text-xs text-muted-foreground">
+                                        Starts right away. Days left on your
+                                        current plan are not carried over.
+                                    </span>
                                 )}
                             </article>
                         );
@@ -360,7 +337,8 @@ export default function ProviderBillingPage({
                                     <span
                                         className={cn(
                                             'ml-auto rounded-full px-2.5 py-1 text-xs font-bold capitalize',
-                                            item.status === 'active'
+                                            item.status === 'active' ||
+                                                item.status === 'upcoming'
                                                 ? 'bg-[#E6F4EC] text-[#1F6B43] dark:bg-[#0E3B2E] dark:text-[#C8F169]'
                                                 : 'bg-muted text-muted-foreground',
                                         )}

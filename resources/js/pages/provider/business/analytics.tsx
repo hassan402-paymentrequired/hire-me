@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import business from '@/routes/business';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
+import { Star } from 'lucide-react';
 import { useState } from 'react';
 import { PeakHoursChart, RevenueChart } from './components/analytics-charts';
 
@@ -14,12 +15,8 @@ const breadcrumbs: BreadcrumbItem[] = [
         href: business.dashboard().url,
     },
     {
-        title: 'Business',
-        href: '/business',
-    },
-    {
         title: 'Analytics',
-        href: '',
+        href: business.analytics().url,
     },
 ];
 
@@ -32,8 +29,6 @@ interface TopService {
     name: string;
     bookings: number;
     revenue: number;
-    revenue_formatted: string;
-    avg_price: number;
 }
 
 interface PeakHour {
@@ -45,7 +40,11 @@ interface PeakHour {
 interface GeographicData {
     location: string;
     bookings: number;
-    revenue: number;
+}
+
+interface SentimentBucket {
+    count: number;
+    share: number;
 }
 
 interface AnalyticsProps {
@@ -53,11 +52,11 @@ interface AnalyticsProps {
     revenueData: RevenueData[];
     topServices: TopService[];
     peakHours: PeakHour[];
-    conversionMetrics: {
-        conversion_rate: number;
-        confirmation_rate: number;
-        total_views: number;
-        total_bookings: number;
+    bookingOutcomes: {
+        received: number;
+        confirmed: number;
+        completed: number;
+        cancelled: number;
     };
     retentionMetrics: {
         unique_clients: number;
@@ -67,19 +66,19 @@ interface AnalyticsProps {
     };
     sentimentData: {
         total: number;
-        positive: number;
-        neutral: number;
-        negative: number;
         average_rating: number;
+        positive: SentimentBucket;
+        neutral: SentimentBucket;
+        negative: SentimentBucket;
     };
     geographicData: GeographicData[];
     metrics: {
-        totalRevenue: string;
-        revenueChange: string;
-        totalBookings: number;
-        bookingsChange: string;
-        cancelRate: string;
-        cancelChange: string;
+        revenue: number;
+        revenueChange: number | null;
+        bookings: number;
+        bookingsChange: number | null;
+        cancelRate: number;
+        cancelRateChange: number | null;
     };
 }
 
@@ -88,7 +87,7 @@ export default function Analytics({
     revenueData,
     topServices,
     peakHours,
-    conversionMetrics,
+    bookingOutcomes,
     retentionMetrics,
     sentimentData,
     geographicData,
@@ -99,124 +98,145 @@ export default function Analytics({
     const handleRangeChange = (newRange: string) => {
         setSelectedRange(newRange);
         router.get(
-            '/business/analytics',
+            business.analytics().url,
             { range: newRange },
             { preserveState: true, preserveScroll: true },
         );
     };
 
     const card =
-        'rounded-[20px] border border-[#0E3B2E]/10 bg-card shadow-[0_1px_2px_rgba(19,32,27,0.04)] dark:border-white/10';
-    const toNumber = (value: string) =>
-        parseFloat(String(value).replace('%', '')) || 0;
-    const totalServiceRevenue =
-        topServices.reduce((sum, service) => sum + service.revenue, 0) || 1;
+        'rounded-[20px] border border-forest/10 bg-card dark:border-white/10';
+    const periodLabel =
+        selectedRange === 'this_week'
+            ? 'last week'
+            : selectedRange === 'this_month'
+              ? 'last month'
+              : 'last year';
+    const totalServiceBookings =
+        topServices.reduce((sum, service) => sum + service.bookings, 0) || 1;
     const busiest = peakHours.reduce<PeakHour | null>(
         (top, hour) => (!top || hour.bookings > top.bookings ? hour : top),
         null,
     );
-    const maxGeo = Math.max(...geographicData.map((item) => item.bookings), 1);
+    const hasPeakData = Boolean(busiest && busiest.bookings > 0);
+    const visibleHours = (() => {
+        const booked = peakHours.filter((hour) => hour.bookings > 0);
 
-    const kpis = [
+        if (booked.length === 0) {
+            return peakHours;
+        }
+
+        let first = Math.max(booked[0].hour - 1, 0);
+        let last = Math.min(booked[booked.length - 1].hour + 1, 23);
+
+        while (last - first < 7) {
+            first = Math.max(first - 1, 0);
+            last = Math.min(last + 1, 23);
+        }
+
+        return peakHours.filter(
+            (hour) => hour.hour >= first && hour.hour <= last,
+        );
+    })();
+    const maxGeo = Math.max(...geographicData.map((item) => item.bookings), 1);
+    const hasRevenue = revenueData.some((point) => point.value > 0);
+
+    const kpis: {
+        icon: string;
+        label: string;
+        value: string;
+        change: number | null;
+        suffix: string;
+        goodWhenUp: boolean;
+        note: string;
+        hasValue: boolean;
+    }[] = [
         {
             icon: 'receipt-square',
             label: 'Revenue',
-            value: metrics.totalRevenue,
-            change: toNumber(metrics.revenueChange),
+            value: naira(metrics.revenue),
+            change: metrics.revenueChange,
+            suffix: '%',
             goodWhenUp: true,
-            note: 'vs previous period',
+            note: `Completed visits · vs ${periodLabel}`,
+            hasValue: metrics.revenue > 0,
         },
         {
             icon: 'electronic-clock',
             label: 'Bookings',
-            value: metrics.totalBookings.toLocaleString(),
-            change: toNumber(metrics.bookingsChange),
+            value: metrics.bookings.toLocaleString(),
+            change: metrics.bookingsChange,
+            suffix: '%',
             goodWhenUp: true,
-            note: 'confirmed and completed',
+            note: `Not cancelled · vs ${periodLabel}`,
+            hasValue: metrics.bookings > 0,
         },
         {
             icon: 'cross-circle',
-            label: 'Cancellation rate',
-            value: metrics.cancelRate,
-            change: toNumber(metrics.cancelChange),
+            label: 'Cancelled',
+            value: `${metrics.cancelRate}%`,
+            change: metrics.cancelRateChange,
+            suffix: ' pts',
             goodWhenUp: false,
-            note: 'lower is better',
+            note: 'Of all bookings · lower is better',
+            hasValue: false,
         },
         {
             icon: 'star',
-            label: 'Average rating',
+            label: 'Rating',
             value: sentimentData.average_rating
                 ? sentimentData.average_rating.toFixed(1)
-                : 'N/A',
+                : '—',
             change: null,
+            suffix: '',
             goodWhenUp: true,
-            note: `from ${sentimentData.total} review${sentimentData.total === 1 ? '' : 's'}`,
+            note: `From ${sentimentData.total} review${sentimentData.total === 1 ? '' : 's'}`,
+            hasValue: false,
         },
     ];
 
-    const funnel = [
+    const outcomes = [
         {
-            label: 'Profile views',
-            value: conversionMetrics.total_views,
-            note: '100%',
-            width: 100,
-            color: 'bg-[#C9E2D3] dark:bg-white/15',
-        },
-        {
-            label: 'Bookings',
-            value: conversionMetrics.total_bookings,
-            note: `${conversionMetrics.conversion_rate}% conversion`,
-            width: conversionMetrics.total_views
-                ? Math.max(
-                      (conversionMetrics.total_bookings /
-                          conversionMetrics.total_views) *
-                          100,
-                      4,
-                  )
-                : 4,
-            color: 'bg-[#9BC63A]',
+            label: 'Received',
+            value: bookingOutcomes.received,
+            color: 'bg-sage/70 dark:bg-white/20',
         },
         {
             label: 'Confirmed',
-            value: Math.round(
-                (conversionMetrics.total_bookings *
-                    conversionMetrics.confirmation_rate) /
-                    100,
-            ),
-            note: `${conversionMetrics.confirmation_rate}% confirmed`,
-            width: conversionMetrics.total_views
-                ? Math.max(
-                      ((conversionMetrics.total_bookings *
-                          conversionMetrics.confirmation_rate) /
-                          100 /
-                          conversionMetrics.total_views) *
-                          100,
-                      3,
-                  )
-                : 3,
-            color: 'bg-[#0E3B2E] dark:bg-[#C8F169]',
+            value: bookingOutcomes.confirmed,
+            color: 'bg-leaf dark:bg-lime/70',
+        },
+        {
+            label: 'Completed',
+            value: bookingOutcomes.completed,
+            color: 'bg-forest dark:bg-lime',
+        },
+        {
+            label: 'Cancelled',
+            value: bookingOutcomes.cancelled,
+            color: 'bg-red-300 dark:bg-red-400/70',
         },
     ];
+    const outcomeMax = Math.max(bookingOutcomes.received, 1);
 
-    const sentimentTotal =
-        sentimentData.positive +
-            sentimentData.neutral +
-            sentimentData.negative || 1;
     const sentiment = [
         {
             label: 'Positive',
-            value: sentimentData.positive,
-            color: 'bg-[#0E3B2E] dark:bg-[#C8F169]',
+            hint: '4–5 stars',
+            ...sentimentData.positive,
+            color: 'bg-forest dark:bg-lime',
         },
         {
             label: 'Neutral',
-            value: sentimentData.neutral,
-            color: 'bg-[#C8F169] dark:bg-[#9BC63A]',
+            hint: '3 stars',
+            ...sentimentData.neutral,
+            color: 'bg-lime dark:bg-lime/50',
         },
         {
             label: 'Negative',
-            value: sentimentData.negative,
-            color: 'bg-[#E5928A]',
+            hint: '1–2 stars',
+            ...sentimentData.negative,
+            color: 'bg-red-300',
         },
     ];
 
@@ -231,12 +251,9 @@ export default function Analytics({
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Analytics" />
 
-            <div className="flex flex-col gap-[22px] p-4 md:p-6">
+            <div className="flex flex-col gap-5 p-4 md:gap-[22px] md:p-6">
                 <header className="flex flex-wrap items-end gap-3">
                     <div className="flex flex-[1_1_300px] flex-col gap-1">
-                        <span className="text-[13px] text-muted-foreground">
-                            Business
-                        </span>
                         <h1 className="font-[Sora] text-[28px] font-bold tracking-[-0.02em] text-foreground">
                             Analytics
                         </h1>
@@ -247,7 +264,7 @@ export default function Analytics({
                     <div
                         role="tablist"
                         aria-label="Date range"
-                        className="flex gap-1 rounded-xl border border-[#0E3B2E]/10 bg-card p-1 dark:border-white/10"
+                        className="grid w-full grid-cols-3 gap-1 rounded-xl border border-forest/10 bg-card p-1 sm:flex sm:w-auto dark:border-white/10"
                     >
                         {[
                             { value: 'this_week', label: 'This week' },
@@ -261,9 +278,9 @@ export default function Analytics({
                                 aria-selected={selectedRange === option.value}
                                 onClick={() => handleRangeChange(option.value)}
                                 className={cn(
-                                    'h-10 rounded-[9px] px-3.5 text-sm font-bold transition-colors',
+                                    'h-10 rounded-[9px] px-3.5 text-sm font-bold whitespace-nowrap transition-colors',
                                     selectedRange === option.value
-                                        ? 'bg-[#0E3B2E] text-white dark:bg-[#C8F169] dark:text-[#0E3B2E]'
+                                        ? 'bg-forest text-white dark:bg-lime dark:text-forest'
                                         : 'text-muted-foreground hover:bg-muted hover:text-foreground',
                                 )}
                             >
@@ -274,107 +291,84 @@ export default function Analytics({
                 </header>
 
                 {/* KPIs */}
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
-                    {kpis.map((kpi) => {
-                        const isGood =
-                            kpi.change === null ||
-                            (kpi.goodWhenUp
-                                ? kpi.change >= 0
-                                : kpi.change <= 0);
-
-                        return (
-                            <div
-                                key={kpi.label}
-                                className={cn(
-                                    card,
-                                    'flex flex-col gap-3.5 p-5',
-                                )}
-                            >
-                                <div className="flex items-center justify-between">
-                                    <div className="flex size-10 items-center justify-center rounded-xl bg-[#E6F4EC] text-[#0E3B2E] dark:bg-[#0E3B2E] dark:text-[#C8F169]">
+                <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
+                    {kpis.map((kpi) => (
+                        <div
+                            key={kpi.label}
+                            className={cn(
+                                card,
+                                'flex min-w-0 flex-col gap-3 p-4 md:p-5',
+                            )}
+                        >
+                            <div className="flex min-h-[26px] items-center justify-between gap-2">
+                                <span className="flex min-w-0 items-center gap-2 text-[13px] font-medium text-muted-foreground">
+                                    <span className="hidden size-8 shrink-0 items-center justify-center rounded-[10px] bg-mint text-forest sm:flex dark:bg-forest dark:text-lime">
                                         <KeenIcon
                                             name={kpi.icon}
-                                            className="text-xl"
+                                            className="text-base"
                                         />
-                                    </div>
-                                    {kpi.change !== null && (
-                                        <span
-                                            className={cn(
-                                                'rounded-full px-2.5 py-1 text-xs font-bold',
-                                                isGood
-                                                    ? 'bg-[#E6F4EC] text-[#2F7D4F] dark:bg-[#0E3B2E] dark:text-[#C8F169]'
-                                                    : 'bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300',
-                                            )}
-                                        >
-                                            {kpi.change >= 0 ? '↑' : '↓'}{' '}
-                                            {Math.abs(kpi.change)}%
-                                        </span>
-                                    )}
-                                </div>
-                                <div className="flex flex-col gap-1">
-                                    <span className="text-[13px] text-muted-foreground">
-                                        {kpi.label}
                                     </span>
-                                    <span className="font-[Sora] text-[28px] font-bold tracking-[-0.02em] text-foreground">
-                                        {kpi.value}
-                                    </span>
-                                </div>
-                                <span className="text-xs text-muted-foreground">
-                                    {kpi.note}
+                                    {kpi.label}
                                 </span>
+                                <ChangeBadge
+                                    change={kpi.change}
+                                    suffix={kpi.suffix}
+                                    goodWhenUp={kpi.goodWhenUp}
+                                    hasValue={kpi.hasValue}
+                                />
                             </div>
-                        );
-                    })}
+                            <span className="truncate font-[Sora] text-[24px] leading-none font-bold tracking-[-0.02em] text-foreground md:text-[28px]">
+                                {kpi.value}
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                                {kpi.note}
+                            </span>
+                        </div>
+                    ))}
                 </div>
 
-                {/* Revenue + funnel */}
-                <div className="flex flex-wrap items-stretch gap-6">
+                {/* Revenue + outcomes */}
+                <div className="grid items-stretch gap-5 md:gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
                     <section
                         className={cn(
                             card,
-                            'flex min-w-0 flex-[999_1_560px] flex-col gap-4 px-6 py-[22px]',
+                            'flex min-w-0 flex-col gap-4 p-4 md:px-6 md:py-[22px]',
                         )}
                     >
                         <div className="flex flex-col gap-1">
                             <h2 className="font-[Sora] text-lg font-semibold text-foreground">
                                 Revenue over time
                             </h2>
-                            <span className="font-[Sora] text-[26px] font-bold text-[#0E3B2E] dark:text-[#C8F169]">
-                                {metrics.totalRevenue}{' '}
-                                <span
-                                    className={cn(
-                                        'font-sans text-[13px] font-bold',
-                                        toNumber(metrics.revenueChange) >= 0
-                                            ? 'text-[#2F7D4F] dark:text-[#C8F169]'
-                                            : 'text-red-700',
-                                    )}
-                                >
-                                    {toNumber(metrics.revenueChange) >= 0
-                                        ? '↑'
-                                        : '↓'}{' '}
-                                    {Math.abs(toNumber(metrics.revenueChange))}%
-                                </span>
+                            <span className="text-xs text-muted-foreground">
+                                Money from completed visits
                             </span>
                         </div>
-                        {revenueData.length === 0 ? (
-                            <div className="flex h-[220px] items-center justify-center text-sm text-muted-foreground">
-                                No revenue in this period yet.
-                            </div>
-                        ) : (
+                        {hasRevenue ? (
                             <RevenueChart data={revenueData} />
+                        ) : (
+                            <EmptyStateInset
+                                className="min-h-[220px] justify-center"
+                                title="No completed visits yet"
+                                description="Revenue shows up here once you mark visits as done."
+                            />
                         )}
                     </section>
 
                     <section
                         className={cn(
                             card,
-                            'flex flex-[1_1_300px] flex-col gap-3.5 p-[22px]',
+                            'flex min-w-0 flex-col gap-3.5 p-4 md:p-[22px]',
                         )}
                     >
-                        <h2 className="font-[Sora] text-lg font-semibold text-foreground">
-                            From view to booking
-                        </h2>
-                        {funnel.map((step) => (
+                        <div className="flex flex-col gap-1">
+                            <h2 className="font-[Sora] text-lg font-semibold text-foreground">
+                                How bookings turned out
+                            </h2>
+                            <span className="text-xs text-muted-foreground">
+                                Bookings in this period, by where they ended up
+                            </span>
+                        </div>
+                        {outcomes.map((step) => (
                             <div
                                 key={step.label}
                                 className="flex flex-col gap-1.5"
@@ -386,40 +380,34 @@ export default function Analytics({
                                     <span className="text-muted-foreground">
                                         <b className="text-foreground">
                                             {step.value.toLocaleString()}
-                                        </b>{' '}
-                                        · {step.note}
+                                        </b>
+                                        {step.label !== 'Received' &&
+                                            bookingOutcomes.received > 0 &&
+                                            ` · ${Math.round((step.value / bookingOutcomes.received) * 100)}%`}
                                     </span>
                                 </div>
-                                <div className="h-[30px] overflow-hidden rounded-[10px] bg-muted">
+                                <div className="h-2.5 overflow-hidden rounded-full bg-muted">
                                     <div
                                         className={cn(
-                                            'h-full rounded-[10px]',
+                                            'h-full rounded-full',
                                             step.color,
                                         )}
                                         style={{
-                                            width: `${Math.min(step.width, 100)}%`,
+                                            width: `${(step.value / outcomeMax) * 100}%`,
                                         }}
                                     />
                                 </div>
                             </div>
                         ))}
-                        <div className="mt-auto flex gap-2.5 rounded-[14px] bg-muted/60 px-3.5 py-3 text-[13px] leading-normal text-muted-foreground">
-                            <KeenIcon
-                                name="information-2"
-                                className="mt-0.5 text-lg text-[#0E3B2E] dark:text-[#C8F169]"
-                            />
-                            Share your booking link to turn more views into
-                            bookings.
-                        </div>
                     </section>
                 </div>
 
                 {/* Top services + peak hours */}
-                <div className="flex flex-wrap items-stretch gap-6">
+                <div className="grid items-stretch gap-5 md:gap-6 lg:grid-cols-2">
                     <section
                         className={cn(
                             card,
-                            'flex flex-[1_1_320px] flex-col gap-1 p-[22px]',
+                            'flex min-w-0 flex-col gap-1 p-4 md:p-[22px]',
                         )}
                     >
                         <div className="flex items-center justify-between pb-1.5">
@@ -428,7 +416,7 @@ export default function Analytics({
                             </h2>
                             <Link
                                 href={business.services()}
-                                className="text-[13px] font-bold text-[#0E3B2E] dark:text-[#C8F169]"
+                                className="text-[13px] font-bold text-forest dark:text-lime"
                                 prefetch
                             >
                                 All services →
@@ -444,37 +432,46 @@ export default function Analytics({
                             />
                         ) : (
                             topServices.map((service) => {
-                            const share = Math.round(
-                                (service.revenue / totalServiceRevenue) * 100,
-                            );
+                                const share = Math.round(
+                                    (service.bookings / totalServiceBookings) *
+                                        100,
+                                );
 
-                            return (
-                                <div
-                                    key={service.name}
-                                    className="flex flex-col gap-1.5 border-t border-[#0E3B2E]/[0.07] py-2.5 dark:border-white/10"
-                                >
-                                    <div className="flex justify-between gap-2.5">
-                                        <span className="truncate text-sm font-bold text-foreground capitalize">
-                                            {service.name}
-                                        </span>
-                                        <span className="font-[Sora] text-sm font-bold text-[#0E3B2E] dark:text-[#C8F169]">
-                                            {service.revenue_formatted}
-                                        </span>
-                                    </div>
-                                    <div className="flex items-center gap-2.5">
-                                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
-                                            <div
-                                                className="h-full rounded-full bg-[#0E3B2E] dark:bg-[#C8F169]"
-                                                style={{ width: `${share}%` }}
-                                            />
+                                return (
+                                    <div
+                                        key={service.name}
+                                        className="flex flex-col gap-1.5 border-t border-forest/[0.07] py-2.5 dark:border-white/10"
+                                    >
+                                        <div className="flex justify-between gap-2.5">
+                                            <span className="truncate text-sm font-bold text-foreground">
+                                                {service.name}
+                                            </span>
+                                            <span className="font-[Sora] text-sm font-bold whitespace-nowrap text-forest dark:text-lime">
+                                                {naira(service.revenue)}
+                                                <span className="ml-1 font-sans text-xs font-medium text-muted-foreground">
+                                                    earned
+                                                </span>
+                                            </span>
                                         </div>
-                                        <span className="w-[120px] text-right text-xs text-muted-foreground">
-                                            {service.bookings} bookings ·{' '}
-                                            {share}%
-                                        </span>
+                                        <div className="flex items-center gap-2.5">
+                                            <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                                                <div
+                                                    className="h-full rounded-full bg-forest dark:bg-lime"
+                                                    style={{
+                                                        width: `${share}%`,
+                                                    }}
+                                                />
+                                            </div>
+                                            <span className="shrink-0 text-right text-xs whitespace-nowrap text-muted-foreground">
+                                                {service.bookings}{' '}
+                                                {service.bookings === 1
+                                                    ? 'booking'
+                                                    : 'bookings'}{' '}
+                                                · {share}%
+                                            </span>
+                                        </div>
                                     </div>
-                                </div>
-                            );
+                                );
                             })
                         )}
                     </section>
@@ -482,14 +479,14 @@ export default function Analytics({
                     <section
                         className={cn(
                             card,
-                            'flex flex-[1_1_320px] flex-col gap-3.5 p-[22px]',
+                            'flex min-w-0 flex-col gap-3.5 p-4 md:p-[22px]',
                         )}
                     >
                         <div className="flex flex-col gap-0.5">
                             <h2 className="font-[Sora] text-lg font-semibold text-foreground">
                                 Busiest hours
                             </h2>
-                            {busiest && busiest.bookings > 0 && (
+                            {hasPeakData && busiest && (
                                 <span className="text-[13px] text-muted-foreground">
                                     Most bookings start at{' '}
                                     <b className="text-foreground">
@@ -498,29 +495,27 @@ export default function Analytics({
                                 </span>
                             )}
                         </div>
-                        {peakHours.length === 0 ? (
-                            <div className="flex h-[190px] items-center justify-center text-sm text-muted-foreground">
-                                No bookings in this period yet.
-                            </div>
-                        ) : (
+                        {hasPeakData && busiest ? (
                             <PeakHoursChart
-                                data={peakHours}
-                                busiestHour={
-                                    busiest && busiest.bookings > 0
-                                        ? busiest.hour
-                                        : null
-                                }
+                                data={visibleHours}
+                                busiestHour={busiest.hour}
+                            />
+                        ) : (
+                            <EmptyStateInset
+                                className="min-h-[190px] justify-center"
+                                title="No bookings in this period yet"
+                                description="Your busiest times show up once clients book."
                             />
                         )}
                     </section>
                 </div>
 
                 {/* Loyalty, sentiment, geography */}
-                <div className="flex flex-wrap items-stretch gap-6">
+                <div className="grid items-stretch gap-5 md:gap-6 lg:grid-cols-3">
                     <section
                         className={cn(
                             card,
-                            'flex flex-[1_1_300px] flex-col gap-3.5 p-[22px]',
+                            'flex min-w-0 flex-col gap-3.5 p-4 md:p-[22px]',
                         )}
                     >
                         <h2 className="font-[Sora] text-lg font-semibold text-foreground">
@@ -528,8 +523,8 @@ export default function Analytics({
                         </h2>
                         <div className="flex items-center gap-5">
                             <svg
-                                width="128"
-                                height="128"
+                                width="112"
+                                height="112"
                                 viewBox="0 0 128 128"
                                 role="img"
                                 aria-label={`${retention}% of clients come back`}
@@ -543,17 +538,19 @@ export default function Analytics({
                                     strokeWidth="16"
                                     className="stroke-muted"
                                 />
-                                <circle
-                                    cx="64"
-                                    cy="64"
-                                    r={ringRadius}
-                                    fill="none"
-                                    strokeWidth="16"
-                                    strokeLinecap="round"
-                                    strokeDasharray={`${(ringCircumference * retention) / 100} ${ringCircumference}`}
-                                    transform="rotate(-90 64 64)"
-                                    className="stroke-[#0E3B2E] dark:stroke-[#C8F169]"
-                                />
+                                {retention > 0 && (
+                                    <circle
+                                        cx="64"
+                                        cy="64"
+                                        r={ringRadius}
+                                        fill="none"
+                                        strokeWidth="16"
+                                        strokeLinecap="round"
+                                        strokeDasharray={`${(ringCircumference * retention) / 100} ${ringCircumference}`}
+                                        transform="rotate(-90 64 64)"
+                                        className="stroke-forest dark:stroke-lime"
+                                    />
+                                )}
                                 <text
                                     x="64"
                                     y="62"
@@ -571,15 +568,15 @@ export default function Analytics({
                                     come back
                                 </text>
                             </svg>
-                            <div className="flex flex-col gap-3">
+                            <div className="flex flex-col gap-2.5">
                                 {[
                                     {
                                         value: retentionMetrics.unique_clients,
-                                        label: 'unique clients',
+                                        label: 'clients',
                                     },
                                     {
                                         value: retentionMetrics.returning_clients,
-                                        label: 'returning clients',
+                                        label: 'booked more than once',
                                     },
                                     {
                                         value: retentionMetrics.repeat_bookings,
@@ -590,7 +587,7 @@ export default function Analytics({
                                         key={item.label}
                                         className="flex flex-col"
                                     >
-                                        <span className="font-[Sora] text-[22px] font-bold text-foreground">
+                                        <span className="font-[Sora] text-xl leading-tight font-bold text-foreground">
                                             {item.value.toLocaleString()}
                                         </span>
                                         <span className="text-xs text-muted-foreground">
@@ -605,129 +602,205 @@ export default function Analytics({
                     <section
                         className={cn(
                             card,
-                            'flex flex-[1_1_300px] flex-col gap-3.5 p-[22px]',
+                            'flex min-w-0 flex-col gap-3.5 p-4 md:p-[22px]',
                         )}
                     >
                         <h2 className="font-[Sora] text-lg font-semibold text-foreground">
                             What clients say
                         </h2>
-                        <div className="flex items-center gap-3">
-                            <span className="font-[Sora] text-[40px] font-bold text-[#0E3B2E] dark:text-[#C8F169]">
-                                {sentimentData.average_rating
-                                    ? sentimentData.average_rating.toFixed(1)
-                                    : '–'}
-                            </span>
-                            <div className="flex flex-col gap-1">
-                                <div className="flex gap-0.5 text-[#E8A317]">
-                                    {Array.from({ length: 5 }).map(
-                                        (_, index) => (
-                                            <KeenIcon
-                                                key={index}
-                                                name="star"
-                                                className={cn(
-                                                    'text-base',
-                                                    index >=
-                                                        Math.round(
-                                                            sentimentData.average_rating,
-                                                        ) && 'opacity-30',
-                                                )}
+                        {sentimentData.total === 0 ? (
+                            <EmptyStateInset
+                                illustration="reviews"
+                                className="min-h-[180px] justify-center"
+                                title="No reviews in this period"
+                                description="Ratings show up here once clients review their visits."
+                            />
+                        ) : (
+                            <>
+                                <div className="flex items-center gap-3">
+                                    <span className="font-[Sora] text-[40px] leading-none font-bold text-forest dark:text-lime">
+                                        {sentimentData.average_rating.toFixed(
+                                            1,
+                                        )}
+                                    </span>
+                                    <div className="flex flex-col gap-1">
+                                        <div
+                                            className="flex gap-0.5"
+                                            aria-label={`${sentimentData.average_rating} out of 5 stars`}
+                                        >
+                                            {Array.from({ length: 5 }).map(
+                                                (_, index) => (
+                                                    <Star
+                                                        key={index}
+                                                        aria-hidden
+                                                        className={cn(
+                                                            'size-4',
+                                                            index <
+                                                                Math.round(
+                                                                    sentimentData.average_rating,
+                                                                )
+                                                                ? 'fill-amber-400 text-amber-400'
+                                                                : 'fill-muted text-muted-foreground/40',
+                                                        )}
+                                                    />
+                                                ),
+                                            )}
+                                        </div>
+                                        <span className="text-xs text-muted-foreground">
+                                            {sentimentData.total} review
+                                            {sentimentData.total === 1
+                                                ? ''
+                                                : 's'}
+                                        </span>
+                                    </div>
+                                </div>
+                                <div className="flex h-2.5 gap-[3px] overflow-hidden rounded-full bg-muted">
+                                    {sentiment.map((item) =>
+                                        item.count > 0 ? (
+                                            <div
+                                                key={item.label}
+                                                className={item.color}
+                                                style={{
+                                                    width: `${item.share}%`,
+                                                }}
                                             />
-                                        ),
+                                        ) : null,
                                     )}
                                 </div>
-                                <span className="text-xs text-muted-foreground">
-                                    {sentimentData.total} review
-                                    {sentimentData.total === 1 ? '' : 's'}
-                                </span>
-                            </div>
-                        </div>
-                        <div className="flex h-3 gap-[3px] overflow-hidden rounded-full bg-muted">
-                            {sentiment.map((item) =>
-                                item.value > 0 ? (
-                                    <div
-                                        key={item.label}
-                                        className={item.color}
-                                        style={{
-                                            width: `${(item.value / sentimentTotal) * 100}%`,
-                                        }}
-                                    />
-                                ) : null,
-                            )}
-                        </div>
-                        <div className="flex flex-col gap-2 text-[13px]">
-                            {sentiment.map((item) => (
-                                <div
-                                    key={item.label}
-                                    className="flex justify-between text-foreground"
-                                >
-                                    <span className="flex items-center gap-2">
-                                        <span
-                                            className={cn(
-                                                'size-2.5 rounded-[3px]',
-                                                item.color,
-                                            )}
-                                        />
-                                        {item.label}
-                                    </span>
-                                    <b>{item.value}</b>
+                                <div className="flex flex-col gap-2 text-[13px]">
+                                    {sentiment.map((item) => (
+                                        <div
+                                            key={item.label}
+                                            className="flex items-center justify-between gap-2 text-foreground"
+                                        >
+                                            <span className="flex items-center gap-2">
+                                                <span
+                                                    className={cn(
+                                                        'size-2.5 rounded-[3px]',
+                                                        item.color,
+                                                    )}
+                                                />
+                                                {item.label}
+                                                <span className="text-xs text-muted-foreground">
+                                                    {item.hint}
+                                                </span>
+                                            </span>
+                                            <span>
+                                                <b>{item.count}</b>
+                                                <span className="text-muted-foreground">
+                                                    {' '}
+                                                    · {item.share}%
+                                                </span>
+                                            </span>
+                                        </div>
+                                    ))}
                                 </div>
-                            ))}
-                        </div>
+                            </>
+                        )}
                     </section>
 
                     <section
                         className={cn(
                             card,
-                            'flex flex-[1_1_300px] flex-col gap-1 p-[22px]',
+                            'flex min-w-0 flex-col gap-1 p-4 md:p-[22px]',
                         )}
                     >
                         <h2 className="mb-1.5 font-[Sora] text-lg font-semibold text-foreground">
-                            Where clients come from
+                            Where you work
                         </h2>
                         {geographicData.length === 0 ? (
                             <EmptyStateInset
                                 borderTop
                                 illustration="search"
-                                className="min-h-[200px] justify-center"
-                                title="No location data yet"
-                                description="Areas show up here once clients book and share where they’re coming from."
+                                className="min-h-[180px] justify-center"
+                                title="No home visits yet"
+                                description="Areas show up here when clients book you to come to them."
                             />
                         ) : (
-                            geographicData.slice(0, 5).map((item) => (
-                            <div
-                                key={item.location}
-                                className="flex items-center gap-3 border-t border-[#0E3B2E]/[0.07] py-2.5 dark:border-white/10"
-                            >
-                                <div className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-[#E6F4EC] text-[#0E3B2E] dark:bg-[#0E3B2E] dark:text-[#C8F169]">
-                                    <KeenIcon
-                                        name="geolocation"
-                                        className="text-lg"
-                                    />
-                                </div>
-                                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                                    <div className="flex justify-between gap-2">
-                                        <span className="truncate text-sm font-bold text-foreground">
-                                            {item.location}
-                                        </span>
-                                        <span className="text-[13px] whitespace-nowrap text-muted-foreground">
-                                            {item.bookings} bookings
-                                        </span>
-                                    </div>
-                                    <div className="h-1.5 rounded-full bg-muted">
-                                        <div
-                                            className="h-full rounded-full bg-[#9BC63A]"
-                                            style={{
-                                                width: `${(item.bookings / maxGeo) * 100}%`,
-                                            }}
+                            geographicData.map((item) => (
+                                <div
+                                    key={item.location}
+                                    className="flex items-center gap-3 border-t border-forest/[0.07] py-2.5 dark:border-white/10"
+                                >
+                                    <div className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-mint text-forest dark:bg-forest dark:text-lime">
+                                        <KeenIcon
+                                            name="geolocation"
+                                            className="text-lg"
                                         />
                                     </div>
+                                    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                                        <div className="flex justify-between gap-2">
+                                            <span className="truncate text-sm font-bold text-foreground">
+                                                {item.location}
+                                            </span>
+                                            <span className="text-[13px] whitespace-nowrap text-muted-foreground">
+                                                {item.bookings}{' '}
+                                                {item.bookings === 1
+                                                    ? 'visit'
+                                                    : 'visits'}
+                                            </span>
+                                        </div>
+                                        <div className="h-1.5 rounded-full bg-muted">
+                                            <div
+                                                className="h-full rounded-full bg-leaf dark:bg-lime"
+                                                style={{
+                                                    width: `${(item.bookings / maxGeo) * 100}%`,
+                                                }}
+                                            />
+                                        </div>
+                                    </div>
                                 </div>
-                            </div>
                             ))
                         )}
                     </section>
                 </div>
             </div>
         </AppLayout>
+    );
+}
+
+const naira = (value: number) => `₦${Math.round(value).toLocaleString()}`;
+
+function ChangeBadge({
+    change,
+    suffix,
+    goodWhenUp,
+    hasValue,
+}: {
+    change: number | null;
+    suffix: string;
+    goodWhenUp: boolean;
+    hasValue: boolean;
+}) {
+    if (change === null) {
+        return hasValue ? (
+            <span className="shrink-0 rounded-full bg-lime/40 px-2.5 py-1 text-xs font-bold whitespace-nowrap text-forest dark:bg-lime/15 dark:text-lime">
+                New
+            </span>
+        ) : null;
+    }
+
+    if (change === 0) {
+        return (
+            <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs font-bold whitespace-nowrap text-muted-foreground">
+                ±0
+            </span>
+        );
+    }
+
+    const isGood = goodWhenUp ? change > 0 : change < 0;
+
+    return (
+        <span
+            className={cn(
+                'shrink-0 rounded-full px-2.5 py-1 text-xs font-bold whitespace-nowrap',
+                isGood
+                    ? 'bg-mint text-leaf dark:bg-forest dark:text-lime'
+                    : 'bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300',
+            )}
+        >
+            {change > 0 ? '↑' : '↓'} {Math.abs(change)}
+            {suffix}
+        </span>
     );
 }

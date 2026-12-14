@@ -60,7 +60,7 @@ test('the calendar shares business hours, holidays and booked days', function ()
     ]);
 
     $this->actingAs($provider)
-        ->get(route('schedule.calender.index', ['start_date' => $weekStart->toDateString()]))
+        ->get(route('schedule.calendar.index', ['start_date' => $weekStart->toDateString()]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('provider/schedule/calendar')
@@ -80,5 +80,36 @@ test('the business hours page shares the weekly schedule', function () {
             ->component('provider/business/hours/index')
             ->where('initialSchedule.Monday.shifts.0.end', '18:00')
             ->where('initialSchedule.Sunday.isOpen', false)
+        );
+});
+
+test('the old misspelled calendar link redirects to the calendar', function () {
+    $provider = providerWithHours();
+
+    $this->actingAs($provider)
+        ->get('/schedule/calender?start_date=2026-12-07')
+        ->assertRedirect(route('schedule.calendar.index', ['start_date' => '2026-12-07']));
+});
+
+test('the calendar shares service names and survives a bad start date', function () {
+    $provider = providerWithHours();
+    $weekStart = now()->startOfWeek();
+
+    $appointment = Appointment::factory()->create([
+        'provider_id' => $provider->id,
+        'status' => 'confirmed',
+        'start_time' => $weekStart->copy()->setTime(10, 0),
+        'end_time' => $weekStart->copy()->setTime(11, 0),
+    ]);
+
+    $this->actingAs($provider)
+        ->get(route('schedule.calendar.index', ['start_date' => 'not-a-date']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('provider/schedule/calendar')
+            ->where('currentWeekStart', $weekStart->toIso8601String())
+            ->where('appointments.0.id', $appointment->id)
+            ->has('appointments.0.services')
+            ->where('appointments.0.service.id', $appointment->service_id)
         );
 });

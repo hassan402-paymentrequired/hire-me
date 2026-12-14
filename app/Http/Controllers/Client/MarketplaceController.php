@@ -19,6 +19,7 @@ use App\Services\BookingWaitlistService;
 use App\Services\ProviderProfileService;
 use App\Support\ProviderSettings;
 use App\Support\ServiceDeliveryMode;
+use App\Support\Subscriptions\SubscriptionFeature;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -56,6 +57,7 @@ class MarketplaceController extends Controller
         // Get all verified providers with their business profiles and services
         $providers = User::whereHas('businessProfile')
             ->where('is_verified', true) // Only show verified providers
+            ->tap(fn ($providers) => SubscriptionFeature::scopeToBookableProviders($providers))
             ->with([
                 'businessProfile',
                 'services' => function ($query) {
@@ -171,6 +173,7 @@ class MarketplaceController extends Controller
                 ->where('users.is_verified', true)
                 ->where('users.id', '!=', $provider->id)
                 ->whereHas('services', fn ($q) => $q->where('status', 'active'))
+                ->tap(fn ($providers) => SubscriptionFeature::scopeToBookableProviders($providers))
                 ->join('business_profiles', 'users.id', '=', 'business_profiles.user_id')
                 ->where('business_profiles.category', $businessProfile->category)
                 ->addSelect([
@@ -191,11 +194,13 @@ class MarketplaceController extends Controller
                     'min_price' => DB::table('services')
                         ->selectRaw('MIN(price)')
                         ->whereColumn('provider_id', 'users.id')
-                        ->where('status', 'active'),
+                        ->where('status', 'active')
+                        ->whereNull('deleted_at'),
                     'services_count' => DB::table('services')
                         ->selectRaw('COUNT(*)')
                         ->whereColumn('provider_id', 'users.id')
-                        ->where('status', 'active'),
+                        ->where('status', 'active')
+                        ->whereNull('deleted_at'),
                     // Prefer logo, fallback to first image.
                     'image_path' => DB::table('business_images')
                         ->select('image_path')
@@ -388,6 +393,11 @@ class MarketplaceController extends Controller
                 },
             ])
             ->firstOrFail();
+
+        if (! SubscriptionFeature::canAcceptBookings($provider)) {
+            return redirect()->to(url()->previous(route('home')))
+                ->with('error-toast', 'This business is not taking new bookings right now.');
+        }
 
         $user = auth()->user();
         $clientAddresses = $user

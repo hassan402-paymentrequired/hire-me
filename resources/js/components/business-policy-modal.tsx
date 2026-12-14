@@ -60,33 +60,6 @@ type SegmentOption<T extends string> = {
     icon?: LucideIcon;
 };
 
-const billingOptions: SegmentOption<BillingModel>[] = [
-    {
-        value: 'commission',
-        segmentLabel: '10% per booking',
-        title: 'Pay as you earn',
-        description:
-            'Proxideck takes a cut only when money lands in your earnings — nothing on empty slots.',
-        perks: [
-            'No monthly fee',
-            'Charged on completed payouts only',
-            'Switch to subscription later',
-        ],
-    },
-    {
-        value: 'subscription',
-        segmentLabel: 'Subscription',
-        title: 'Keep every payout',
-        description:
-            'One monthly plan from Billing; completed bookings pay out to you in full.',
-        perks: [
-            '100% of booking revenue',
-            'Predictable monthly cost',
-            'Built for busy calendars',
-        ],
-    },
-];
-
 const deliveryOptions: SegmentOption<DeliveryMode>[] = [
     {
         value: 'client_visits_provider',
@@ -154,10 +127,6 @@ export default function BusinessPolicyModal() {
         form.setData('settings', { ...settings, [field]: !settings[field] });
     };
 
-    const setBillingModel = (value: BillingModel) => {
-        form.setData('settings', { ...settings, billing_model: value });
-    };
-
     const setDeliveryMode = (value: DeliveryMode) => {
         form.setData('settings', {
             ...settings,
@@ -208,18 +177,6 @@ export default function BusinessPolicyModal() {
                         className="flex min-h-0 flex-1 flex-col"
                     >
                         <div className="min-h-0 flex-1 divide-y divide-line overflow-y-auto dark:divide-white/10">
-                            {features?.subscriptions && (
-                                <PolicySection title="How you pay Proxideck">
-                                    <SegmentDetailPicker
-                                        ariaLabel="How you pay Proxideck"
-                                        options={billingOptions}
-                                        value={settings.billing_model}
-                                        onChange={setBillingModel}
-                                        columns={2}
-                                    />
-                                </PolicySection>
-                            )}
-
                             {features?.online_payments && (
                                 <PolicySection
                                     title="Payment"

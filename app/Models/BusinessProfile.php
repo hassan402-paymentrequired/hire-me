@@ -4,9 +4,9 @@ namespace App\Models;
 
 use App\Observers\BusinessProfileObserver;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Concerns\HasUlids;
 
 #[ObservedBy(BusinessProfileObserver::class)]
 class BusinessProfile extends Model
@@ -32,7 +32,9 @@ class BusinessProfile extends Model
         'widget_settings',
         'widget_domains',
         'has_onboarded',
-        'has_setup_business_policy'
+        'has_setup_business_policy',
+        'trial_ends_at',
+        'trial_reminder_sent_at',
     ];
 
     protected $casts = [
@@ -41,7 +43,16 @@ class BusinessProfile extends Model
         'widget_settings' => 'array',
         'widget_domains' => 'array',
         'has_setup_business_policy' => 'boolean',
+        'trial_ends_at' => 'datetime',
+        'trial_reminder_sent_at' => 'datetime',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (BusinessProfile $businessProfile): void {
+            $businessProfile->trial_ends_at ??= now()->addDays((int) config('subscriptions.trial_days', 30));
+        });
+    }
 
     public function user()
     {

@@ -10,14 +10,20 @@ class ProviderSubscription extends Model
 {
     use HasFactory, HasUlids;
 
+    public const STATUS_PENDING = 'pending';
+
     public const STATUS_ACTIVE = 'active';
+
     public const STATUS_CANCELLED = 'cancelled';
+
     public const STATUS_EXPIRED = 'expired';
 
     protected $fillable = [
         'provider_id',
         'subscription_plan_id',
         'status',
+        'payment_reference',
+        'amount_paid',
         'starts_at',
         'ends_at',
         'cancelled_at',
@@ -26,6 +32,7 @@ class ProviderSubscription extends Model
     ];
 
     protected $casts = [
+        'amount_paid' => 'decimal:2',
         'starts_at' => 'datetime',
         'ends_at' => 'datetime',
         'cancelled_at' => 'datetime',

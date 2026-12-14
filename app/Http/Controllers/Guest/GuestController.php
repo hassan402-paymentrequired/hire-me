@@ -9,6 +9,7 @@ use App\Http\Resources\ProviderResource;
 use App\Models\Category;
 use App\Models\FavouriteBusiness;
 use App\Models\User;
+use App\Support\Subscriptions\SubscriptionFeature;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -34,6 +35,8 @@ class GuestController extends Controller
         return Inertia::render('guest/welcome', [
             'canRegister' => Features::enabled(Features::registration()),
             'featuredProviders' => $featuredProviders,
+            'plans' => SubscriptionFeature::publicPlans(),
+            'trialDays' => (int) config('subscriptions.trial_days', 30),
         ]);
     }
 
@@ -156,6 +159,7 @@ class GuestController extends Controller
             ->where('users.is_verified', true)
             ->whereHas('businessProfile')
             ->whereHas('services', fn ($q) => $q->where('status', 'active'))
+            ->tap(fn ($providers) => SubscriptionFeature::scopeToBookableProviders($providers))
             // Join business profiles once
             ->join('business_profiles', 'users.id', '=', 'business_profiles.user_id')
             ->addSelect([
@@ -179,7 +183,8 @@ class GuestController extends Controller
                 'min_price' => DB::table('services')
                     ->selectRaw('MIN(price)')
                     ->whereColumn('provider_id', 'users.id')
-                    ->where('status', 'active'),
+                    ->where('status', 'active')
+                    ->whereNull('deleted_at'),
                 'is_available_today' => DB::table('work_hours')
                     ->selectRaw('COUNT(*)')
                     ->whereColumn('provider_id', 'users.id')
@@ -280,6 +285,7 @@ class GuestController extends Controller
     {
         $users = User::whereHas('businessProfile')
             ->where('is_verified', true)
+            ->tap(fn ($providers) => SubscriptionFeature::scopeToBookableProviders($providers))
             ->with([
                 'businessProfile.images',
                 'services' => function ($query) {

@@ -74,8 +74,8 @@ export function AppSidebar() {
                 name: 'Schedule',
                 links: [
                     {
-                        title: 'Calender',
-                        href: schedule.calender.index(),
+                        title: 'Calendar',
+                        href: schedule.calendar.index(),
                         icon: CalendarIcon,
                     },
                     {

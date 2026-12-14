@@ -3,18 +3,18 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Mail\GuestAccountCreatedMail;
+use App\Mail\NewBookingMail;
+use App\Models\Appointment;
 use App\Models\BusinessProfile;
 use App\Models\Service;
 use App\Models\User;
-use App\Models\WorkHour;
-use App\Models\Appointment;
 use App\Models\Wallet;
-use App\Models\WalletTransaction;
-use App\Services\UserService;
-use App\Services\PaystackService;
+use App\Models\WorkHour;
 use App\Services\FileUploadService;
-use App\Mail\GuestAccountCreatedMail;
-use App\Mail\NewBookingMail;
+use App\Services\PaystackService;
+use App\Services\UserService;
+use App\Support\Subscriptions\SubscriptionFeature;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -29,38 +29,38 @@ class WidgetController extends Controller
     public function info($slug)
     {
         $businessProfile = BusinessProfile::where('slug', $slug)->firstOrFail();
-        
+
         // Check if widget is enabled
-        if (!$businessProfile->widget_enabled) {
+        if (! $businessProfile->widget_enabled) {
             return response()->json([
-                'error' => 'Widget is not enabled for this provider.'
+                'error' => 'Widget is not enabled for this provider.',
             ], 403);
         }
-        
+
         // Check if provider is verified
-        if (!$businessProfile->user->is_verified) {
+        if (! $businessProfile->user->is_verified) {
             return response()->json([
-                'error' => 'Provider profile not found.'
+                'error' => 'Provider profile not found.',
             ], 404);
         }
-        
+
         $provider = $businessProfile->user()
             ->with([
                 'services' => function ($query) {
                     $query->where('status', 'active');
-                }
+                },
             ])
             ->firstOrFail();
 
         // Get logo
         $logoImage = $businessProfile->images->where('is_logo', true)->first();
-        $logoUrl = $logoImage 
+        $logoUrl = $logoImage
             ? FileUploadService::url($logoImage->image_path, 'public')
             : ($businessProfile->logo_path ? FileUploadService::url($businessProfile->logo_path, 'public') : null);
 
         // Get widget settings
         $widgetSettings = $businessProfile->widget_settings ?? [];
-        
+
         return response()->json([
             'provider' => [
                 'id' => $provider->id,
@@ -70,7 +70,7 @@ class WidgetController extends Controller
                 'description' => $businessProfile->description,
                 'logo' => $logoUrl,
             ],
-            'services' => $provider->services->map(fn($service) => [
+            'services' => $provider->services->map(fn ($service) => [
                 'id' => $service->id,
                 'name' => $service->name,
                 'description' => $service->description,
@@ -78,8 +78,8 @@ class WidgetController extends Controller
                 'price' => $service->price,
             ]),
             'settings' => [
-                'advanceBooking' => (int)($businessProfile->settings['advanceBooking'] ?? 30),
-                'minNotice' => isset($businessProfile->settings['minNotice']) ? (int)$businessProfile->settings['minNotice'] : null,
+                'advanceBooking' => (int) ($businessProfile->settings['advanceBooking'] ?? 30),
+                'minNotice' => isset($businessProfile->settings['minNotice']) ? (int) $businessProfile->settings['minNotice'] : null,
                 'allowSameDay' => $businessProfile->settings['allowSameDay'] ?? false,
             ],
             'widget' => [
@@ -103,14 +103,18 @@ class WidgetController extends Controller
         ]);
 
         $businessProfile = BusinessProfile::where('slug', $slug)->firstOrFail();
-        
-        if (!$businessProfile->widget_enabled) {
+
+        if (! $businessProfile->widget_enabled) {
             return response()->json(['error' => 'Widget is not enabled.'], 403);
+        }
+
+        if (! SubscriptionFeature::canAcceptBookings($businessProfile->user)) {
+            return response()->json(['error' => 'This business is not taking new bookings right now.'], 403);
         }
 
         $provider = User::with('businessProfile')->findOrFail($businessProfile->user_id);
         $services = Service::whereIn('id', $request->service_ids)->get();
-        
+
         if ($services->isEmpty()) {
             return response()->json(['slots' => [], 'message' => 'No valid services selected.']);
         }
@@ -123,8 +127,8 @@ class WidgetController extends Controller
 
         // Get provider settings
         $settings = $provider->businessProfile->settings ?? [];
-        $advanceBooking = (int)($settings['advanceBooking'] ?? 30);
-        $minNotice = isset($settings['minNotice']) ? (int)$settings['minNotice'] : null;
+        $advanceBooking = (int) ($settings['advanceBooking'] ?? 30);
+        $minNotice = isset($settings['minNotice']) ? (int) $settings['minNotice'] : null;
         $allowSameDay = $settings['allowSameDay'] ?? false;
 
         // Check advance booking window
@@ -132,7 +136,7 @@ class WidgetController extends Controller
         if ($date->gt($maxDate)) {
             return response()->json([
                 'slots' => [],
-                'message' => "Bookings can only be made up to {$advanceBooking} days in advance."
+                'message' => "Bookings can only be made up to {$advanceBooking} days in advance.",
             ]);
         }
 
@@ -142,16 +146,16 @@ class WidgetController extends Controller
             if ($date->isToday() && Carbon::now()->addHours($minNotice)->gt($date->endOfDay())) {
                 return response()->json([
                     'slots' => [],
-                    'message' => "Minimum notice period is {$minNotice} hours. Please select a later date."
+                    'message' => "Minimum notice period is {$minNotice} hours. Please select a later date.",
                 ]);
             }
         }
 
         // Check same-day booking
-        if (!$allowSameDay && $date->isToday()) {
+        if (! $allowSameDay && $date->isToday()) {
             return response()->json([
                 'slots' => [],
-                'message' => 'Same-day bookings are not allowed. Please select a future date.'
+                'message' => 'Same-day bookings are not allowed. Please select a future date.',
             ]);
         }
 
@@ -174,26 +178,26 @@ class WidgetController extends Controller
         $slots = [];
 
         foreach ($workHours as $workHour) {
-            $start = Carbon::parse($date->format('Y-m-d') . ' ' . $workHour->start_time);
-            $end = Carbon::parse($date->format('Y-m-d') . ' ' . $workHour->end_time);
+            $start = Carbon::parse($date->format('Y-m-d').' '.$workHour->start_time);
+            $end = Carbon::parse($date->format('Y-m-d').' '.$workHour->end_time);
 
             // If the date is today, ensure start time meets minimum notice
             if ($date->isToday()) {
                 $now = Carbon::now();
                 $minStartTime = $now;
-                
+
                 if ($minNotice !== null) {
                     $minStartTime = $now->copy()->addHours($minNotice)->ceilMinutes(30);
                 } else {
                     $minStartTime = $now->copy()->ceilMinutes(30);
                 }
-                
+
                 if ($start->lt($minStartTime)) {
                     $start = $minStartTime;
                 }
             }
-            
-            if (!$date->isToday() && $minNotice !== null) {
+
+            if (! $date->isToday() && $minNotice !== null) {
                 $minSlotTime = Carbon::now()->addHours($minNotice);
                 if ($start->lt($minSlotTime)) {
                     $start = $minSlotTime->copy()->ceilMinutes(30);
@@ -205,11 +209,12 @@ class WidgetController extends Controller
             while ($current->copy()->addMinutes($totalDuration)->lte($end)) {
                 $slotStart = $current->copy();
                 $slotEnd = $current->copy()->addMinutes($totalDuration);
-                
+
                 if ($minNotice !== null) {
                     $minSlotTime = Carbon::now()->addHours($minNotice);
                     if ($slotStart->lt($minSlotTime)) {
                         $current->addMinutes(30);
+
                         continue;
                     }
                 }
@@ -218,8 +223,8 @@ class WidgetController extends Controller
                 $isDuringBreak = false;
                 if ($workHour->breaks) {
                     foreach ($workHour->breaks as $break) {
-                        $breakStart = Carbon::parse($date->format('Y-m-d') . ' ' . $break['start']);
-                        $breakEnd = Carbon::parse($date->format('Y-m-d') . ' ' . $break['end']);
+                        $breakStart = Carbon::parse($date->format('Y-m-d').' '.$break['start']);
+                        $breakEnd = Carbon::parse($date->format('Y-m-d').' '.$break['end']);
                         if ($slotStart->lt($breakEnd) && $slotEnd->gt($breakStart)) {
                             $isDuringBreak = true;
                             break;
@@ -231,10 +236,11 @@ class WidgetController extends Controller
                 $isBooked = $existingAppointments->contains(function ($apt) use ($slotStart, $slotEnd, $maxBuffer) {
                     $aptEndWithBuffer = $apt->end_time->copy()->addMinutes($apt->buffer_time_minutes ?? 0);
                     $slotEndWithBuffer = $slotEnd->copy()->addMinutes($maxBuffer);
+
                     return $slotStart->lt($aptEndWithBuffer) && $slotEndWithBuffer->gt($apt->start_time);
                 });
 
-                if (!$isDuringBreak && !$isBooked) {
+                if (! $isDuringBreak && ! $isBooked) {
                     $slots[] = [
                         'start' => $slotStart->format('H:i'),
                         'end' => $slotEnd->format('H:i'),
@@ -249,7 +255,7 @@ class WidgetController extends Controller
 
         return response()->json([
             'slots' => $slots,
-            'message' => empty($slots) ? 'No available slots found for the selected services and date.' : null
+            'message' => empty($slots) ? 'No available slots found for the selected services and date.' : null,
         ]);
     }
 
@@ -263,8 +269,8 @@ class WidgetController extends Controller
         ]);
 
         $user = User::where('email', $request->email)->first();
-        
-        if (!$user) {
+
+        if (! $user) {
             // New user - no wallet yet
             return response()->json([
                 'has_wallet' => false,
@@ -273,7 +279,7 @@ class WidgetController extends Controller
         }
 
         $wallet = Wallet::firstOrCreate(['user_id' => $user->id]);
-        
+
         return response()->json([
             'has_wallet' => true,
             'balance' => $wallet->available_balance,
@@ -298,27 +304,27 @@ class WidgetController extends Controller
         ]);
 
         $businessProfile = BusinessProfile::where('slug', $slug)->firstOrFail();
-        
-        if (!$businessProfile->widget_enabled) {
+
+        if (! $businessProfile->widget_enabled) {
             return response()->json(['error' => 'Widget is not enabled.'], 403);
         }
 
         $provider = User::findOrFail($request->provider_id);
         $services = Service::whereIn('id', $request->service_ids)->get();
-        
+
         if ($services->isEmpty()) {
             return response()->json(['error' => 'No valid services selected.'], 400);
         }
 
         $totalPrice = $services->sum('price');
-        
+
         // Find or create user
         $result = UserService::findOrCreateGuestUser([
             'name' => $request->name,
             'email' => $request->email,
             'phone' => $request->phone,
         ]);
-        
+
         $user = $result['user'];
 
         if (! $user->canBookProvider($provider)) {
@@ -326,10 +332,10 @@ class WidgetController extends Controller
                 'error' => 'You cannot book your own business or a provider workspace you belong to.',
             ], 422);
         }
-        
+
         // Generate unique reference for this booking payment
-        $reference = 'WGT_' . now()->timestamp . '_' . $user->id . '_' . Str::random(8);
-        
+        $reference = 'WGT_'.now()->timestamp.'_'.$user->id.'_'.Str::random(8);
+
         // Store booking data temporarily (we'll create appointment after payment)
         // We can use session or cache - let's use cache with reference as key
         $bookingData = [
@@ -343,18 +349,18 @@ class WidgetController extends Controller
             'is_new_user' => $result['is_new'],
             'plain_password' => $result['password'],
         ];
-        
+
         // Store in cache for 30 minutes
         cache()->put("widget_booking_{$reference}", $bookingData, now()->addMinutes(30));
-        
+
         // Initialize Paystack payment
         // Use a callback URL that will open in a new window (not iframe)
-        $paystack = new PaystackService();
+        $paystack = new PaystackService;
         $callbackUrl = route('widget.payment.callback', [
             'slug' => $slug,
-            'reference' => $reference
+            'reference' => $reference,
         ]);
-        
+
         $paymentData = $paystack->initializeTransaction([
             'email' => $user->email,
             'amount' => $totalPrice,
@@ -368,9 +374,9 @@ class WidgetController extends Controller
             ],
         ]);
 
-        if (!$paymentData['success']) {
+        if (! $paymentData['success']) {
             return response()->json([
-                'error' => $paymentData['message'] ?? 'Failed to initialize payment'
+                'error' => $paymentData['message'] ?? 'Failed to initialize payment',
             ], 400);
         }
 
@@ -389,9 +395,13 @@ class WidgetController extends Controller
     public function book(Request $request, $slug)
     {
         $businessProfile = BusinessProfile::where('slug', $slug)->firstOrFail();
-        
-        if (!$businessProfile->widget_enabled) {
+
+        if (! $businessProfile->widget_enabled) {
             return response()->json(['error' => 'Widget is not enabled.'], 403);
+        }
+
+        if (! SubscriptionFeature::canAcceptBookings($businessProfile->user)) {
+            return response()->json(['error' => 'This business is not taking new bookings right now.'], 403);
         }
 
         // Get widget settings for payment configuration
@@ -417,7 +427,7 @@ class WidgetController extends Controller
             'email' => $request->email,
             'phone' => $request->phone,
         ]);
-        
+
         $user = $result['user'];
         $isNewUser = $result['is_new'];
         $plainPassword = $result['password'];
@@ -431,17 +441,17 @@ class WidgetController extends Controller
         }
 
         $services = Service::whereIn('id', $request->service_ids)->get();
-        
+
         if ($services->isEmpty()) {
             return response()->json(['error' => 'No valid services selected.'], 400);
         }
-        
+
         $totalDuration = $services->sum('duration_minutes');
         $maxBuffer = $services->max('buffer_time_minutes') ?? 0;
-        
+
         $startTime = Carbon::parse($request->start_time);
         $endTime = $startTime->copy()->addMinutes($totalDuration);
-        
+
         $totalPrice = $services->sum('price');
 
         // If payment required and wallet method, check balance
@@ -457,7 +467,7 @@ class WidgetController extends Controller
         }
 
         // If payment not required, skip payment processing
-        if (!$requirePayment) {
+        if (! $requirePayment) {
             return $this->createBookingWithoutPayment($user, $provider, $services, $startTime, $endTime, $maxBuffer, $totalPrice, $request->notes, $isNewUser, $plainPassword);
         }
 
@@ -468,7 +478,7 @@ class WidgetController extends Controller
 
         // Paystack payment is handled separately via initializePayment endpoint
         return response()->json([
-            'error' => 'Please use the payment initialization endpoint for Paystack payments.'
+            'error' => 'Please use the payment initialization endpoint for Paystack payments.',
         ], 400);
     }
 
@@ -501,7 +511,7 @@ class WidgetController extends Controller
 
             // Hold payment in escrow
             $clientWallet = Wallet::firstOrCreate(['user_id' => $user->id]);
-            $clientWallet->holdPayment($totalPrice, $appointment, "Payment held for widget booking");
+            $clientWallet->holdPayment($totalPrice, $appointment, 'Payment held for widget booking');
             $appointment->update([
                 'escrow_status' => 'held',
                 'escrow_amount' => $totalPrice,
@@ -527,8 +537,9 @@ class WidgetController extends Controller
 
         } catch (\Exception $e) {
             DB::rollBack();
+
             return response()->json([
-                'error' => 'Failed to create appointment: ' . $e->getMessage()
+                'error' => 'Failed to create appointment: '.$e->getMessage(),
             ], 500);
         }
     }
@@ -577,10 +588,10 @@ class WidgetController extends Controller
 
         } catch (\Exception $e) {
             DB::rollBack();
+
             return response()->json([
-                'error' => 'Failed to create appointment: ' . $e->getMessage()
+                'error' => 'Failed to create appointment: '.$e->getMessage(),
             ], 500);
         }
     }
-
 }

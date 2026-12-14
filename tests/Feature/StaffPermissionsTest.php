@@ -89,3 +89,27 @@ it('asks for a bank account before a withdrawal', function () {
 
     expect((float) $this->owner->wallet()->first()->balance)->toBe(50000.0);
 });
+
+it('finds team members by part of their name and counts who is waiting to join', function () {
+    $staff = ($this->member)('staff');
+    $staff->update(['name' => 'Adaeze Okafor']);
+    TeamMember::create([
+        'provider_id' => $this->owner->id,
+        'user_id' => User::factory()->create(['name' => 'Bola Ade'])->id,
+        'role' => 'admin',
+        'is_active' => true,
+        'invited_by' => $this->owner->id,
+        'invited_at' => now(),
+    ]);
+
+    $this->actingAs($this->owner)
+        ->get(route('business.team.index', ['search' => 'daez']))
+        ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+            ->has('teamMembers', 1)
+            ->where('teamMembers.0.user.name', 'Adaeze Okafor')
+            ->where('stats.total', 2)
+            ->where('stats.active', 1)
+            ->where('stats.invited', 1)
+            ->where('stats.admins', 1)
+        );
+});

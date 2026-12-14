@@ -25,6 +25,7 @@ use App\Services\PaystackService;
 use App\Services\PromoCodeService;
 use App\Support\ProviderSettings;
 use App\Support\ServiceDeliveryMode;
+use App\Support\Subscriptions\SubscriptionFeature;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -560,6 +561,10 @@ class AppointmentController extends Controller
 
         if (! $client->canBookProvider($provider)) {
             return back()->with('error-toast', 'You cannot book your own business or a provider workspace you belong to.');
+        }
+
+        if (! SubscriptionFeature::canAcceptBookings($provider)) {
+            return back()->with('error-toast', 'This business is not taking new bookings right now.');
         }
 
         $serviceIds = array_values((array) $request->service_ids);

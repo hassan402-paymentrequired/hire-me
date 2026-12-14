@@ -4,6 +4,8 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 interface StackSheetProps {
     children: ReactNode;
     className?: string;
+    /** Anchor id, so links like /#pricing can jump to the sheet. */
+    id?: string;
     /** Rounds the top corners and adds the lifted shadow; off for the first sheet on a page. */
     lifted?: boolean;
 }
@@ -15,6 +17,7 @@ interface StackSheetProps {
 export function StackSheet({
     children,
     className,
+    id,
     lifted = true,
 }: StackSheetProps) {
     const sheetRef = useRef<HTMLElement>(null);
@@ -44,6 +47,7 @@ export function StackSheet({
 
     return (
         <section
+            id={id}
             ref={sheetRef}
             style={{ top: stickyTop }}
             className={cn(

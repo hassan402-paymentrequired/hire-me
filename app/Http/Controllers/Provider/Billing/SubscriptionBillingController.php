@@ -5,10 +5,13 @@ namespace App\Http\Controllers\Provider\Billing;
 use App\Http\Controllers\Controller;
 use App\Models\ProviderSubscription;
 use App\Models\SubscriptionPlan;
-use App\Support\ProviderSettings;
+use App\Services\ProviderSubscriptionCheckoutService;
 use App\Support\Subscriptions\SubscriptionFeature;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class SubscriptionBillingController extends Controller
 {
@@ -19,7 +22,7 @@ class SubscriptionBillingController extends Controller
         return auth_user()->managedProvider();
     }
 
-    public function index()
+    public function index(): Response
     {
         SubscriptionFeature::ensureEnabled();
 
@@ -30,10 +33,9 @@ class SubscriptionBillingController extends Controller
             ->orderBy('price')
             ->get();
         $currentSubscription = SubscriptionFeature::activeSubscriptionForProvider($provider);
-        $settings = ProviderSettings::resolve($provider?->businessProfile?->settings ?? []);
 
         return Inertia::render('provider/billing/index', [
-            'billingModel' => $settings['billing_model'] ?? 'commission',
+            'status' => SubscriptionFeature::summaryForProvider($provider),
             'plans' => $plans->map(fn (SubscriptionPlan $plan) => [
                 'id' => $plan->id,
                 'name' => $plan->name,
@@ -57,21 +59,25 @@ class SubscriptionBillingController extends Controller
             ] : null,
             'history' => $provider->providerSubscriptions()
                 ->with('plan')
+                ->where('status', '!=', ProviderSubscription::STATUS_PENDING)
                 ->latest('ends_at')
                 ->limit(10)
                 ->get()
                 ->map(fn (ProviderSubscription $subscription) => [
                     'id' => $subscription->id,
-                    'status' => $subscription->status,
+                    'status' => $subscription->starts_at?->isFuture() ? 'upcoming' : $subscription->status,
                     'starts_at' => $subscription->starts_at?->toIso8601String(),
                     'ends_at' => $subscription->ends_at?->toIso8601String(),
                     'plan_name' => $subscription->plan?->name,
-                    'price' => (float) ($subscription->plan?->price ?? 0),
+                    'price' => (float) ($subscription->amount_paid ?? $subscription->plan?->price ?? 0),
                 ]),
         ]);
     }
 
-    public function subscribe(Request $request)
+    /**
+     * Sends the provider to Paystack to pay for a plan. The plan only starts once Paystack confirms payment.
+     */
+    public function subscribe(Request $request, ProviderSubscriptionCheckoutService $checkout): SymfonyResponse
     {
         SubscriptionFeature::ensureEnabled();
 
@@ -81,47 +87,38 @@ class SubscriptionBillingController extends Controller
         ]);
 
         $plan = SubscriptionPlan::query()->where('is_active', true)->findOrFail($validated['plan_id']);
+        $paymentUrl = $checkout->start($provider, $plan, auth_user()->email);
 
-        $provider->providerSubscriptions()
-            ->active()
-            ->get()
-            ->each(function (ProviderSubscription $subscription) {
-                $subscription->update([
-                    'status' => ProviderSubscription::STATUS_CANCELLED,
-                    'cancelled_at' => now(),
-                    'ends_at' => now(),
-                ]);
-            });
+        if (! $paymentUrl) {
+            return back()->with('error-toast', 'We could not reach the payment page. Please try again.');
+        }
 
-        $provider->providerSubscriptions()->create([
-            'subscription_plan_id' => $plan->id,
-            'status' => ProviderSubscription::STATUS_ACTIVE,
-            'starts_at' => now(),
-            'ends_at' => now()->addDays($plan->duration_days),
-            'metadata' => [
-                'source' => 'provider_billing_page',
-            ],
-        ]);
-
-        return back()->with('success-toast', 'Subscription activated successfully.');
+        return Inertia::location($paymentUrl);
     }
 
-    public function cancel()
+    /**
+     * Paystack sends the provider back here after paying.
+     */
+    public function callback(Request $request, ProviderSubscriptionCheckoutService $checkout): RedirectResponse
     {
         SubscriptionFeature::ensureEnabled();
 
         $provider = $this->provider();
-        $subscription = $provider->providerSubscriptions()->active()->latest('ends_at')->first();
+        $reference = (string) $request->query('reference', $request->query('trxref', ''));
+        $subscription = $reference !== ''
+            ? $provider->providerSubscriptions()->where('payment_reference', $reference)->first()
+            : null;
 
         if (! $subscription) {
-            return back()->with('error-toast', 'No active subscription was found.');
+            return to_route('business.billing')->with('error-toast', 'We could not find that payment.');
         }
 
-        $subscription->update([
-            'status' => ProviderSubscription::STATUS_CANCELLED,
-            'cancelled_at' => now(),
-        ]);
+        $subscription = $checkout->confirm($reference);
 
-        return back()->with('success-toast', 'Subscription cancelled successfully.');
+        if ($subscription?->status === ProviderSubscription::STATUS_ACTIVE) {
+            return to_route('business.billing')->with('success-toast', 'Payment received. Your plan is active.');
+        }
+
+        return to_route('business.billing')->with('error-toast', 'Your payment was not completed. You have not been charged for a plan.');
     }
 }

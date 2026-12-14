@@ -54,6 +54,9 @@ class HandleInertiaRequests extends Middleware
                         'business_profile' => $user->businessProfile,
                         'has_provider_setup' => $user->hasProviderSetup(),
                         'has_setup_business_policy' => $user->businessProfile?->has_setup_business_policy ?? false,
+                        'subscription' => SubscriptionFeature::enabled() && $user->hasProviderSetup()
+                            ? SubscriptionFeature::summaryForProvider($user)
+                            : null,
                         'can_access_provider_workspace' => $user->canAccessProviderWorkspace(),
                         'wallet' => $wallet && $wallet->balance > 0 ? [
                             'balance' => $wallet->balance,

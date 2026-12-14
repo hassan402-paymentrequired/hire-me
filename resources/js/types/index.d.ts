@@ -41,6 +41,14 @@ export interface NavItem {
     }>
 }
 
+export interface SubscriptionStatus {
+    state: 'disabled' | 'trial' | 'active' | 'expired';
+    trial_ends_at: string | null;
+    ends_at: string | null;
+    plan_name: string | null;
+    days_left: number | null;
+}
+
 export interface SharedData {
     name: string;
     quote: { message: string; author: string };
@@ -67,6 +75,7 @@ export interface User {
     role: 'client' | 'provider';
     has_provider_setup?: boolean;
     can_access_provider_workspace?: boolean;
+    subscription?: SubscriptionStatus | null;
     business_profile?: {
         settings?: {
             billing_model?: 'commission' | 'subscription';
@@ -166,6 +175,7 @@ export interface Appointment {
         };
     } | null,
     services: Service[],
+    service?: Service | null,
     client: User
 }
 

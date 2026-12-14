@@ -2,8 +2,9 @@
 import KeenIcon from '@/components/keen-icon';
 import { AppSelect } from '@/components/ui/app-select';
 import { cn } from '@/lib/utils';
+import business from '@/routes/business';
 import { type SharedData } from '@/types';
-import { usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { type ReactNode } from 'react';
 
 interface AdvancedSettingsProps {
@@ -185,7 +186,6 @@ const AdvancedSettings = ({
         (settings?.offers_home_service
             ? 'provider_visits_client'
             : 'client_visits_provider');
-    const billingModel = settings?.billing_model || 'commission';
 
     return (
         <div className="flex flex-col gap-4">
@@ -471,48 +471,16 @@ const AdvancedSettings = ({
                     {hasSubscriptions && (
                         <Group title="Fees">
                             <Rule
-                                title="How Proxideck charges you"
-                                description="Pay 10% per booking, or a flat subscription from the Billing page."
+                                title="Your Proxideck plan"
+                                description="You pay a monthly plan to stay listed and take bookings. No commission on your bookings."
                             >
-                                <div
-                                    role="radiogroup"
-                                    aria-label="Billing model"
-                                    className="flex gap-1 rounded-xl bg-muted p-1"
+                                <Link
+                                    href={business.billing()}
+                                    className="flex h-[38px] items-center rounded-xl border border-[#0E3B2E]/15 px-3.5 text-[13px] font-bold text-foreground hover:bg-muted dark:border-white/15"
+                                    prefetch
                                 >
-                                    {[
-                                        {
-                                            value: 'commission',
-                                            label: '10% per booking',
-                                        },
-                                        {
-                                            value: 'subscription',
-                                            label: 'Subscription',
-                                        },
-                                    ].map((option) => (
-                                        <button
-                                            key={option.value}
-                                            type="button"
-                                            role="radio"
-                                            aria-checked={
-                                                billingModel === option.value
-                                            }
-                                            onClick={() =>
-                                                onSettingsChange(
-                                                    'billing_model',
-                                                    option.value,
-                                                )
-                                            }
-                                            className={cn(
-                                                'h-[38px] rounded-[9px] px-3 text-[13px] font-bold',
-                                                billingModel === option.value
-                                                    ? 'bg-card text-foreground shadow-sm'
-                                                    : 'text-muted-foreground',
-                                            )}
-                                        >
-                                            {option.label}
-                                        </button>
-                                    ))}
-                                </div>
+                                    View plans
+                                </Link>
                             </Rule>
                         </Group>
                     )}

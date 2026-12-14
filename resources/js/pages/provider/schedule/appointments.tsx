@@ -1,11 +1,11 @@
 import KeenIcon from '@/components/keen-icon';
+import { Pagination } from '@/components/pagination';
 import {
     EmptyState,
     EmptyStateCompact,
     emptyStateCompactActionClassName,
     emptyStatePrimaryActionClassName,
 } from '@/components/site/empty-state';
-import { Pagination } from '@/components/pagination';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -66,6 +66,7 @@ interface AppointmentListProps {
         status?: string;
     };
     statusCounts?: Record<StatusTab, number>;
+    focusedAppointment?: Appointment | null;
 }
 
 type StatusTab = 'all' | 'pending' | 'confirmed' | 'completed' | 'cancelled';
@@ -131,8 +132,7 @@ const paymentState = (appointment: Appointment) => {
         case 'pending':
             return {
                 label: 'Awaiting payment',
-                className:
-                    'bg-[#FFF4D6] text-[#7A5200]',
+                className: 'bg-[#FFF4D6] text-[#7A5200]',
             };
         case 'released':
             return {
@@ -198,13 +198,14 @@ export default function Appointments({
     appointments,
     filters,
     statusCounts,
+    focusedAppointment,
 }: AppointmentListProps) {
     const [searchTerm, setSearchTerm] = useState(filters.search || '');
     const [statusFilter, setStatusFilter] = useState<StatusTab>(
         (filters.status as StatusTab) || 'all',
     );
     const [selectedId, setSelectedId] = useState<string | undefined>(
-        appointments.data[0]?.id,
+        focusedAppointment?.id ?? appointments.data[0]?.id,
     );
     const [declineTarget, setDeclineTarget] = useState<Appointment | null>(
         null,
@@ -215,7 +216,11 @@ export default function Appointments({
     const selected =
         appointments.data.find(
             (appointment) => appointment.id === selectedId,
-        ) ?? appointments.data[0];
+        ) ??
+        (focusedAppointment?.id === selectedId
+            ? focusedAppointment
+            : undefined) ??
+        appointments.data[0];
 
     const groupedByDay = useMemo(() => {
         const groups: { key: string; date: Date; items: Appointment[] }[] = [];
@@ -303,7 +308,7 @@ export default function Appointments({
                         </span>
                     </div>
                     <Link
-                        href={schedule.calender.index()}
+                        href={schedule.calendar.index()}
                         className="flex h-11 items-center gap-2 rounded-xl border border-[#0E3B2E]/15 bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted dark:border-white/15"
                         prefetch
                     >
@@ -381,14 +386,16 @@ export default function Appointments({
                 <div className="flex flex-wrap items-start gap-6">
                     {/* List */}
                     <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-[22px]">
-                        {listIsEmpty && totalAppointments === 0 && !isFilteredView ? (
+                        {listIsEmpty &&
+                        totalAppointments === 0 &&
+                        !isFilteredView ? (
                             <EmptyState
                                 illustration="bookings"
                                 title="No appointments yet"
                                 description="When clients book with you, requests and confirmed visits show up here."
                                 actions={
                                     <Link
-                                        href={schedule.calender.index()}
+                                        href={schedule.calendar.index()}
                                         className={emptyStatePrimaryActionClassName()}
                                     >
                                         Open calendar

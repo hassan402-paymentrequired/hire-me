@@ -115,7 +115,7 @@ Route::middleware(['auth', 'verified', 'provider.setup'])->group(function () {
             Route::get('/analytics', [\App\Http\Controllers\Provider\Business\BusinessController::class, 'analytics'])->name('analytics');
             Route::get('/billing', [\App\Http\Controllers\Provider\Billing\SubscriptionBillingController::class, 'index'])->name('billing');
             Route::post('/billing/subscribe', [\App\Http\Controllers\Provider\Billing\SubscriptionBillingController::class, 'subscribe'])->name('billing.subscribe');
-            Route::post('/billing/cancel', [\App\Http\Controllers\Provider\Billing\SubscriptionBillingController::class, 'cancel'])->name('billing.cancel');
+            Route::get('/billing/callback', [\App\Http\Controllers\Provider\Billing\SubscriptionBillingController::class, 'callback'])->name('billing.callback');
             // Personal account settings shown inside the provider workspace
             Route::redirect('/account', '/business/account/profile')->name('account');
             Route::get('/account/profile', [\App\Http\Controllers\Settings\ProfileController::class, 'edit'])->name('account.profile');
@@ -148,7 +148,8 @@ Route::middleware(['auth', 'verified', 'provider.setup'])->group(function () {
         });
 
         Route::prefix('schedule')->group(function () {
-            Route::get('/calender', [App\Http\Controllers\Provider\Schedule\ScheduleController::class, 'calender'])->name('schedule.calender.index');
+            Route::get('/calendar', [App\Http\Controllers\Provider\Schedule\ScheduleController::class, 'calendar'])->name('schedule.calendar.index');
+            Route::get('/calender', fn (\Illuminate\Http\Request $request) => redirect()->route('schedule.calendar.index', $request->query(), 301));
             Route::get('/appointments', [App\Http\Controllers\Provider\Schedule\ScheduleController::class, 'appointments'])->name('schedule.appointments.index');
         });
 

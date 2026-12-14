@@ -15,8 +15,7 @@ class ProviderSubscriptionEndingSoonNotification extends Notification implements
     public function __construct(
         protected ProviderSubscription $subscription,
         protected int $daysRemaining,
-    ) {
-    }
+    ) {}
 
     public function via(object $notifiable): array
     {
@@ -26,10 +25,10 @@ class ProviderSubscriptionEndingSoonNotification extends Notification implements
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject('Your provider subscription is almost over')
+            ->subject('Your Proxideck plan is almost over')
             ->line("Your {$this->subscription->plan?->name} subscription will end in {$this->daysRemaining} day(s).")
             ->action('Manage Billing', url('/business/billing'))
-            ->line('Renew or change your plan to keep full subscription-based payouts active.');
+            ->line('Pay for another month to stay listed and keep taking bookings.');
     }
 
     public function toArray(object $notifiable): array
