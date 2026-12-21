@@ -5,9 +5,15 @@ namespace App\Http\Controllers;
 use App\Models\BusinessProfile;
 use App\Support\Seo;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Cache;
 
 class SeoController extends Controller
 {
+    /**
+     * Crawlers fetch these files rarely, so an hour-old copy is fine and keeps the database out of it.
+     */
+    private const CACHE_SECONDS = 3600;
+
     /**
      * Public pages that are always listed.
      *
@@ -19,6 +25,13 @@ class SeoController extends Controller
      * Every public page search engines should know about, including each listed business.
      */
     public function sitemap(): Response
+    {
+        $xml = Cache::remember('seo.sitemap', self::CACHE_SECONDS, fn () => $this->renderSitemap());
+
+        return response($xml)->header('Content-Type', 'application/xml; charset=UTF-8');
+    }
+
+    private function renderSitemap(): string
     {
         $pages = collect(self::STATIC_ROUTES)
             ->map(fn (string $name) => ['loc' => route($name), 'lastmod' => null, 'priority' => $name === 'home' ? '1.0' : '0.6']);
@@ -41,9 +54,7 @@ class SeoController extends Controller
                 ]);
             });
 
-        return response()
-            ->view('seo.sitemap', ['pages' => $pages])
-            ->header('Content-Type', 'application/xml; charset=UTF-8');
+        return view('seo.sitemap', ['pages' => $pages])->render();
     }
 
     /**
@@ -78,18 +89,23 @@ class SeoController extends Controller
      */
     public function llms(): Response
     {
+        $text = Cache::remember('seo.llms', self::CACHE_SECONDS, fn () => $this->renderLlms());
+
+        return response($text)->header('Content-Type', 'text/plain; charset=UTF-8');
+    }
+
+    private function renderLlms(): string
+    {
         $businesses = Seo::listedBusinesses()
             ->select(['business_name', 'slug', 'category', 'city', 'state'])
             ->latest('updated_at')
             ->limit(100)
             ->get();
 
-        return response()
-            ->view('seo.llms', [
-                'businesses' => $businesses,
-                'categories' => $businesses->pluck('category')->filter()->unique()->map(fn (string $category) => Seo::categoryLabel($category))->filter()->sort()->values(),
-                'payAtVisit' => ! config('features.online_payments'),
-            ])
-            ->header('Content-Type', 'text/plain; charset=UTF-8');
+        return view('seo.llms', [
+            'businesses' => $businesses,
+            'categories' => $businesses->pluck('category')->filter()->unique()->map(fn (string $category) => Seo::categoryLabel($category))->filter()->sort()->values(),
+            'payAtVisit' => ! config('features.online_payments'),
+        ])->render();
     }
 }

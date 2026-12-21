@@ -68,3 +68,16 @@ it('tells search engines what Proxideck is on every page', function () {
         ->assertSee('"@type":"WebSite"', false)
         ->assertSee('/favicon.svg', false);
 });
+
+it('serves the sitemap and llms.txt from an hour-long cache', function () {
+    $this->get('/sitemap.xml')->assertOk();
+    $this->get('/llms.txt')->assertOk();
+
+    $this->profile->update(['business_name' => 'Renamed Studio']);
+
+    $this->get('/llms.txt')->assertSee('Glow House')->assertDontSee('Renamed Studio');
+
+    $this->travel(61)->minutes();
+
+    $this->get('/llms.txt')->assertSee('Renamed Studio');
+});
