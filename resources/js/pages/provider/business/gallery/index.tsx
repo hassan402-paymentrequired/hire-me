@@ -137,7 +137,7 @@ export default function GalleryIndex({ items }: Props) {
                     </button>
                 </header>
 
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
+                <div className="grid grid-cols-2 gap-3 sm:gap-4">
                     {[
                         { label: 'Albums', value: items.length },
                         { label: 'Photos', value: totalPhotos },
@@ -146,7 +146,7 @@ export default function GalleryIndex({ items }: Props) {
                             key={stat.label}
                             className={cn(
                                 card,
-                                'flex items-center gap-3.5 p-[18px]',
+                                'flex items-center gap-3 p-4 sm:gap-3.5 sm:p-[18px]',
                             )}
                         >
                             <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#E6F4EC] text-[#0E3B2E] dark:bg-[#0E3B2E] dark:text-[#C8F169]">

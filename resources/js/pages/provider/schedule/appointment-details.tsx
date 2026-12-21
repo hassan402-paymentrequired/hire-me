@@ -422,7 +422,7 @@ export default function AppointmentDetailsPage({
                             <h2 className="font-[Sora] text-lg font-semibold text-foreground">
                                 When &amp; where
                             </h2>
-                            <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-2.5">
+                            <div className="grid grid-cols-2 gap-2.5 md:grid-cols-[repeat(auto-fit,minmax(160px,1fr))]">
                                 <InfoTile
                                     icon="calendar"
                                     label="Starts"
@@ -652,16 +652,16 @@ export default function AppointmentDetailsPage({
                                 )}
                                 {showCancelAction && (
                                     <div className="grid grid-cols-2 gap-2.5">
-                                            <a
-                                                href={`mailto:${appointment.email}`}
-                                                className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-[#0E3B2E]/15 text-sm font-bold text-foreground hover:bg-muted dark:border-white/15"
-                                            >
-                                                <KeenIcon
-                                                    name="sms"
-                                                    className="text-base"
-                                                />
-                                                Message
-                                            </a>
+                                        <a
+                                            href={`mailto:${appointment.email}`}
+                                            className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-[#0E3B2E]/15 text-sm font-bold text-foreground hover:bg-muted dark:border-white/15"
+                                        >
+                                            <KeenIcon
+                                                name="sms"
+                                                className="text-base"
+                                            />
+                                            Message
+                                        </a>
                                         {showCancelAction && (
                                             <button
                                                 type="button"

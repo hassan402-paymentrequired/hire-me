@@ -474,7 +474,7 @@ export default function Appointments({
                                                     )
                                                 }
                                                 className={cn(
-                                                    'flex cursor-pointer flex-wrap items-center gap-4 rounded-2xl border px-4 py-3.5 transition-shadow md:flex-nowrap',
+                                                    'flex cursor-pointer flex-wrap items-center gap-3 rounded-2xl border px-4 py-3.5 transition-shadow md:flex-nowrap md:gap-4',
                                                     isPending
                                                         ? 'bg-[#FBFEF3] dark:bg-[#C8F169]/[0.04]'
                                                         : 'bg-card',
@@ -483,18 +483,22 @@ export default function Appointments({
                                                         : 'border-[#0E3B2E]/[0.08] dark:border-white/10',
                                                 )}
                                             >
-                                                <div className="flex w-16 shrink-0 flex-col">
+                                                <div className="flex w-[74px] shrink-0 flex-col whitespace-nowrap">
                                                     <span className="font-[Sora] text-base font-bold text-foreground">
-                                                        {format(start, 'hh:mm')}
+                                                        {format(start, 'h:mm')}
+                                                        <span className="ml-0.5 text-xs font-semibold">
+                                                            {format(start, 'a')}
+                                                        </span>
                                                     </span>
-                                                    <span className="text-xs text-muted-foreground">
-                                                        {end
-                                                            ? `to ${format(end, 'hh:mm a')}`
-                                                            : format(
-                                                                  start,
-                                                                  'a',
-                                                              )}
-                                                    </span>
+                                                    {end && (
+                                                        <span className="text-xs text-muted-foreground">
+                                                            to{' '}
+                                                            {format(
+                                                                end,
+                                                                'h:mm a',
+                                                            )}
+                                                        </span>
+                                                    )}
                                                 </div>
                                                 <span
                                                     className={cn(
@@ -505,10 +509,10 @@ export default function Appointments({
                                                     )}
                                                     aria-hidden="true"
                                                 />
-                                                <div className="flex size-[42px] shrink-0 items-center justify-center rounded-full bg-[#E6F4EC] text-[13px] font-bold text-[#0E3B2E] dark:bg-[#0E3B2E] dark:text-[#C8F169]">
+                                                <div className="hidden size-[42px] shrink-0 items-center justify-center rounded-full bg-[#E6F4EC] text-[13px] font-bold text-[#0E3B2E] sm:flex dark:bg-[#0E3B2E] dark:text-[#C8F169]">
                                                     {initials(name)}
                                                 </div>
-                                                <div className="flex min-w-0 flex-[1_1_180px] flex-col gap-1">
+                                                <div className="flex min-w-0 flex-[1_1_120px] flex-col gap-1">
                                                     <button
                                                         type="button"
                                                         onClick={() =>
@@ -561,75 +565,78 @@ export default function Appointments({
                                                         {payment.label}
                                                     </Pill>
                                                 </div>
-                                                <div className="flex w-[104px] shrink-0 justify-center">
-                                                    <Pill
-                                                        className={
-                                                            statusStyles[
-                                                                appointment
-                                                                    .status
-                                                            ] ??
-                                                            'bg-muted text-muted-foreground'
-                                                        }
-                                                    >
-                                                        {formatStatus(
-                                                            appointment.status,
-                                                        )}
-                                                    </Pill>
-                                                </div>
-                                                {isPending ? (
-                                                    <div
-                                                        className="flex gap-2"
-                                                        onClick={(event) =>
-                                                            event.stopPropagation()
-                                                        }
-                                                    >
-                                                        {canCancel(
-                                                            appointment,
-                                                        ) && (
+                                                {/* Phones: status and actions share a footer row. Desktop: they sit inline. */}
+                                                <div className="flex items-center gap-4 max-md:w-full max-md:justify-between max-md:border-t max-md:border-[#0E3B2E]/[0.07] max-md:pt-3 md:contents dark:max-md:border-white/10">
+                                                    <div className="flex shrink-0 justify-center md:w-[104px]">
+                                                        <Pill
+                                                            className={
+                                                                statusStyles[
+                                                                    appointment
+                                                                        .status
+                                                                ] ??
+                                                                'bg-muted text-muted-foreground'
+                                                            }
+                                                        >
+                                                            {formatStatus(
+                                                                appointment.status,
+                                                            )}
+                                                        </Pill>
+                                                    </div>
+                                                    {isPending ? (
+                                                        <div
+                                                            className="flex gap-2"
+                                                            onClick={(event) =>
+                                                                event.stopPropagation()
+                                                            }
+                                                        >
+                                                            {canCancel(
+                                                                appointment,
+                                                            ) && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() =>
+                                                                        setDeclineTarget(
+                                                                            appointment,
+                                                                        )
+                                                                    }
+                                                                    className="h-10 rounded-[10px] border border-[#0E3B2E]/15 bg-card px-3.5 text-[13px] font-bold text-foreground hover:bg-muted dark:border-white/15"
+                                                                >
+                                                                    Decline
+                                                                </button>
+                                                            )}
                                                             <button
                                                                 type="button"
                                                                 onClick={() =>
-                                                                    setDeclineTarget(
+                                                                    confirmAppointment(
                                                                         appointment,
                                                                     )
                                                                 }
-                                                                className="h-10 rounded-[10px] border border-[#0E3B2E]/15 bg-card px-3.5 text-[13px] font-bold text-foreground hover:bg-muted dark:border-white/15"
+                                                                className="flex h-10 items-center gap-1.5 rounded-[10px] bg-[#0E3B2E] px-3.5 text-[13px] font-bold text-white hover:bg-[#0E3B2E]/90 dark:bg-[#C8F169] dark:text-[#0E3B2E]"
                                                             >
-                                                                Decline
+                                                                <KeenIcon
+                                                                    name="check"
+                                                                    className="text-sm"
+                                                                />
+                                                                Confirm
                                                             </button>
-                                                        )}
-                                                        <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                                confirmAppointment(
-                                                                    appointment,
-                                                                )
+                                                        </div>
+                                                    ) : (
+                                                        <Link
+                                                            href={`/provider/appointments/${appointment.id}`}
+                                                            aria-label={`Open booking for ${name}`}
+                                                            onClick={(event) =>
+                                                                event.stopPropagation()
                                                             }
-                                                            className="flex h-10 items-center gap-1.5 rounded-[10px] bg-[#0E3B2E] px-3.5 text-[13px] font-bold text-white hover:bg-[#0E3B2E]/90 dark:bg-[#C8F169] dark:text-[#0E3B2E]"
+                                                            className="flex size-10 shrink-0 items-center justify-center rounded-[10px] border border-[#0E3B2E]/12 bg-card text-muted-foreground hover:bg-muted dark:border-white/15"
+                                                            prefetch
                                                         >
                                                             <KeenIcon
-                                                                name="check"
-                                                                className="text-sm"
+                                                                name="arrow-right"
+                                                                className="text-base"
                                                             />
-                                                            Confirm
-                                                        </button>
-                                                    </div>
-                                                ) : (
-                                                    <Link
-                                                        href={`/provider/appointments/${appointment.id}`}
-                                                        aria-label={`Open booking for ${name}`}
-                                                        onClick={(event) =>
-                                                            event.stopPropagation()
-                                                        }
-                                                        className="flex size-10 shrink-0 items-center justify-center rounded-[10px] border border-[#0E3B2E]/12 bg-card text-muted-foreground hover:bg-muted dark:border-white/15"
-                                                        prefetch
-                                                    >
-                                                        <KeenIcon
-                                                            name="arrow-right"
-                                                            className="text-base"
-                                                        />
-                                                    </Link>
-                                                )}
+                                                        </Link>
+                                                    )}
+                                                </div>
                                             </div>
                                         );
                                     })}

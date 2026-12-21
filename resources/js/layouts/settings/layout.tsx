@@ -135,7 +135,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                                 <KeenIcon
                                     name={item.icon}
                                     className={cn(
-                                        'text-lg',
+                                        'text-lg max-sm:hidden',
                                         isActive &&
                                             'text-[#C8F169] dark:text-[#0E3B2E]',
                                     )}
