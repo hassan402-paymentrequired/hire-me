@@ -146,6 +146,8 @@ interface Props {
     nearbyProviders: NearbyProvider[];
     galleryPreview?: GalleryPreviewImage[];
     galleryTotal?: number;
+    /** Search-friendly page title, e.g. "Glow House: Hair salon in Lekki, Lagos". */
+    seoTitle?: string;
 }
 
 const FEATURED_TAB = 'Featured';
@@ -535,6 +537,7 @@ export default function ProviderProfile({
     nearbyProviders,
     galleryPreview = [],
     galleryTotal = 0,
+    seoTitle,
 }: Props) {
     const [isFavorite, setIsFavorite] = useState(isFavourite);
     const [activeTab, setActiveTab] = useState(FEATURED_TAB);
@@ -760,7 +763,7 @@ export default function ProviderProfile({
 
     return (
         <GuestLayout nav="none">
-            <Head title={provider.businessName} />
+            <Head title={seoTitle ?? provider.businessName} />
             <div className="hidden md:block">
                 <SiteNav />
             </div>

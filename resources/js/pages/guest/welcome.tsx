@@ -316,12 +316,8 @@ export default function Welcome({
 
     return (
         <GuestLayout nav="none">
-            <Head title="Book trusted artisans near you">
-                <meta
-                    name="description"
-                    content={`Book hair, nails, barbers, cleaners and technicians near you. See real prices and reviews, pick a time and pay ${hasOnlinePayments ? 'safely online' : 'at your visit'}.`}
-                />
-            </Head>
+            {/* The meta description comes from the server (App\Support\Seo), so search and AI crawlers see it without JavaScript. */}
+            <Head title="Book trusted artisans near you" />
 
             {/* Hero */}
             <StackSheet lifted={false} className="bg-forest">
@@ -433,7 +429,7 @@ export default function Welcome({
             </StackSheet>
 
             {/* Categories */}
-            <StackSheet className="bg-white pt-20 pb-24 sm:pt-24">
+            <StackSheet className="bg-white pt-20 pb-24 sm:pt-24 sm:pb-28">
                 <div className="mx-auto flex max-w-[1240px] flex-col gap-10 px-4 sm:px-6">
                     <SectionTitle
                         align="center"
@@ -496,228 +492,233 @@ export default function Welcome({
                         )}
                     </div>
                 </div>
-            </StackSheet>
 
-            {/* How it works */}
-            <StackSheet className="bg-ink pt-20 pb-24 sm:pt-24 sm:pb-28">
-                <div className="mx-auto flex max-w-[1240px] flex-col gap-12 px-4 sm:px-6">
-                    <div className="flex flex-wrap items-end justify-between gap-6">
-                        <h2 className="font-display text-5xl leading-[0.92] text-white uppercase sm:text-7xl">
-                            Booked in
-                            <br />
-                            <span className="text-lime">three taps.</span>
-                        </h2>
-                        <p className="max-w-95 text-lg leading-relaxed text-sage">
-                            From “I need my hair done” to booked, in under a
-                            minute. No DMs, no waiting for a reply.
-                        </p>
-                    </div>
-                    <div className={swipeRowClassName}>
-                        {steps.map((step, index) => (
-                            <div
-                                key={step.title}
-                                className={cn(
-                                    'flex flex-col gap-5',
-                                    swipeItemClassName,
-                                )}
-                            >
+                {/* How it works */}
+                <div className="mx-2 mt-20 rounded-[32px] bg-ink pt-20 pb-24 sm:mx-4 sm:mt-24 sm:rounded-[44px] sm:pt-24 sm:pb-28">
+                    <div className="mx-auto flex max-w-[1240px] flex-col gap-12 px-4 sm:px-6">
+                        <div className="flex flex-wrap items-end justify-between gap-6">
+                            <h2 className="font-display text-5xl leading-[0.92] text-white uppercase sm:text-7xl">
+                                Booked in
+                                <br />
+                                <span className="text-lime">three taps.</span>
+                            </h2>
+                            <p className="max-w-95 text-lg leading-relaxed text-sage">
+                                From “I need my hair done” to booked, in under a
+                                minute. No DMs, no waiting for a reply.
+                            </p>
+                        </div>
+                        <div className={swipeRowClassName}>
+                            {steps.map((step, index) => (
                                 <div
+                                    key={step.title}
                                     className={cn(
-                                        'relative flex h-64 items-center justify-center overflow-hidden rounded-[32px] p-7 sm:h-72',
-                                        stepPanelClasses[index],
+                                        'flex flex-col gap-5',
+                                        swipeItemClassName,
                                     )}
                                 >
-                                    <span className="absolute top-5 left-6 font-display text-sm opacity-60">
-                                        0{index + 1}
-                                    </span>
-                                    {index === 0 && <FindProSnippet />}
-                                    {index === 1 && <PickTimeSnippet />}
-                                    {index === 2 && (
-                                        <PaySnippet
-                                            hasOnlinePayments={
-                                                hasOnlinePayments
-                                            }
-                                        />
-                                    )}
-                                </div>
-                                <div className="flex flex-col gap-1.5 px-1">
-                                    <div className="text-xl font-bold text-white">
-                                        {step.title}
+                                    <div
+                                        className={cn(
+                                            'relative flex h-64 items-center justify-center overflow-hidden rounded-[32px] p-7 sm:h-72',
+                                            stepPanelClasses[index],
+                                        )}
+                                    >
+                                        <span className="absolute top-5 left-6 font-display text-sm opacity-60">
+                                            0{index + 1}
+                                        </span>
+                                        {index === 0 && <FindProSnippet />}
+                                        {index === 1 && <PickTimeSnippet />}
+                                        {index === 2 && (
+                                            <PaySnippet
+                                                hasOnlinePayments={
+                                                    hasOnlinePayments
+                                                }
+                                            />
+                                        )}
                                     </div>
-                                    <p className="leading-relaxed text-sage">
-                                        {step.text}
-                                    </p>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            </StackSheet>
-
-            <StackSheet className="bg-white pt-20 pb-24 sm:pt-24 sm:pb-28">
-                {/* Featured */}
-                {featuredProviders.length > 0 && (
-                    <div className="mx-auto mb-26 flex max-w-[1240px] flex-col gap-10 px-4 sm:px-6">
-                        <SectionTitle
-                            eyebrow="Loved by customers"
-                            title="Top-rated this week"
-                        >
-                            <Link
-                                href={explore.index()}
-                                className="rounded-full bg-mint px-5 py-2.5 text-sm font-bold text-forest transition hover:bg-lime"
-                            >
-                                See all pros
-                            </Link>
-                        </SectionTitle>
-                        <div
-                            className={cn(
-                                swipeRowClassName,
-                                'sm:grid-cols-2 lg:grid-cols-4',
-                            )}
-                        >
-                            {featuredProviders.map((provider) => (
-                                <div
-                                    key={provider.id}
-                                    className={swipeItemClassName}
-                                >
-                                    <ProviderCard provider={provider} />
+                                    <div className="flex flex-col gap-1.5 px-1">
+                                        <div className="text-xl font-bold text-white">
+                                            {step.title}
+                                        </div>
+                                        <p className="leading-relaxed text-sage">
+                                            {step.text}
+                                        </p>
+                                    </div>
                                 </div>
                             ))}
                         </div>
                     </div>
+                </div>
+
+                <div className="pt-24 sm:pt-28">
+                    {/* Featured */}
+                    {featuredProviders.length > 0 && (
+                        <div className="mx-auto mb-26 flex max-w-[1240px] flex-col gap-10 px-4 sm:px-6">
+                            <SectionTitle
+                                eyebrow="Loved by customers"
+                                title="Top-rated this week"
+                            >
+                                <Link
+                                    href={explore.index()}
+                                    className="rounded-full bg-mint px-5 py-2.5 text-sm font-bold text-forest transition hover:bg-lime"
+                                >
+                                    See all pros
+                                </Link>
+                            </SectionTitle>
+                            <div
+                                className={cn(
+                                    swipeRowClassName,
+                                    'sm:grid-cols-2 lg:grid-cols-4',
+                                )}
+                            >
+                                {featuredProviders.map((provider) => (
+                                    <div
+                                        key={provider.id}
+                                        className={swipeItemClassName}
+                                    >
+                                        <ProviderCard provider={provider} />
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Trust */}
+                    <div className="mx-auto flex max-w-[1240px] flex-col gap-10 px-4 sm:px-6">
+                        <SectionTitle
+                            eyebrow="Peace of mind"
+                            title={
+                                <>
+                                    No stood-ups.
+                                    <br />
+                                    No catfish.
+                                </>
+                            }
+                            text="Every booking runs through the same checks, so the pro you see is the pro who shows up."
+                        />
+                        <div className={swipeRowClassName}>
+                            <TrustCard
+                                title="The badge means something"
+                                text="We check ID, address and phone before a pro can take a single booking."
+                            >
+                                <div className="flex items-center gap-3 rounded-2xl border border-line bg-white p-4">
+                                    <span className="grid size-11 place-items-center rounded-full bg-forest font-bold text-lime">
+                                        AO
+                                    </span>
+                                    <div className="flex-1">
+                                        <div className="text-[15px] font-bold">
+                                            Amara Okafor
+                                        </div>
+                                        <div className="text-[13px] text-moss">
+                                            Makeup artist
+                                        </div>
+                                    </div>
+                                    <span className="flex items-center gap-1 rounded-full bg-mint px-2 py-1 text-xs font-bold text-forest">
+                                        <BadgeCheck className="size-3.5" />{' '}
+                                        Verified
+                                    </span>
+                                </div>
+                            </TrustCard>
+
+                            {hasOnlinePayments ? (
+                                <EscrowTrustCard />
+                            ) : (
+                                <PricesTrustCard />
+                            )}
+
+                            <TrustCard
+                                title="Reviews you can trust"
+                                text="Only people who actually completed a booking can leave one."
+                            >
+                                <div className="flex flex-col gap-2.5 rounded-2xl border border-line bg-white p-4">
+                                    <div className="flex items-center gap-1">
+                                        {[1, 2, 3, 4, 5].map((star) => (
+                                            <Star
+                                                key={star}
+                                                className="size-3.5 fill-forest text-forest"
+                                            />
+                                        ))}
+                                    </div>
+                                    <p className="text-sm leading-snug">
+                                        Silky, bouncy and no heat damage. Booked
+                                        in two minutes.
+                                    </p>
+                                    <span className="self-start rounded-full bg-mint px-2 py-1 text-xs font-bold text-leaf">
+                                        Booked &amp; completed
+                                    </span>
+                                </div>
+                            </TrustCard>
+                        </div>
+                    </div>
+                </div>
+            </StackSheet>
+
+            {/* For business, pricing and closing band share one sheet */}
+            <StackSheet className="bg-lime">
+                <div className="relative overflow-hidden pt-20 pb-24 sm:pt-24 sm:pb-28">
+                    <BusinessSquiggles />
+                    <div className="relative mx-auto grid max-w-[1240px] items-center gap-12 px-4 sm:px-6 lg:grid-cols-[1.2fr_1fr]">
+                        <div className="relative flex flex-col gap-5">
+                            <span className="self-start rounded-full bg-forest px-3.5 py-1.5 text-[13px] font-bold text-lime">
+                                For business
+                            </span>
+                            <h2 className="font-display text-5xl leading-[0.92] text-forest uppercase sm:text-7xl">
+                                Fill your
+                                <br />
+                                calendar.
+                            </h2>
+                            <p className="max-w-110 text-[17px] leading-relaxed text-forest/80">
+                                {hasOnlinePayments
+                                    ? 'Get paid upfront. '
+                                    : 'Skip the DMs. '}
+                                Online booking,{' '}
+                                {hasOnlinePayments ? 'upfront payments, ' : ''}
+                                team schedules and reviews, all from one
+                                dashboard.
+                            </p>
+                            <Link
+                                href={becomeProvider()}
+                                className="flex h-14 items-center gap-2.5 self-start rounded-full bg-forest px-7 font-bold text-white transition hover:bg-forest-deep"
+                            >
+                                List your business{' '}
+                                <ArrowRight className="size-4" />
+                            </Link>
+                        </div>
+                        <BusinessSnippet />
+                    </div>
+                </div>
+
+                {/* Pricing */}
+                {plans.length > 0 && (
+                    <PricingSection plans={plans} trialDays={trialDays} />
                 )}
 
-                {/* Trust */}
-                <div className="mx-auto flex max-w-[1240px] flex-col gap-10 px-4 sm:px-6">
-                    <SectionTitle
-                        eyebrow="Peace of mind"
-                        title={
-                            <>
-                                No stood-ups.
-                                <br />
-                                No catfish.
-                            </>
-                        }
-                        text="Every booking runs through the same checks, so the pro you see is the pro who shows up."
-                    />
-                    <div className={swipeRowClassName}>
-                        <TrustCard
-                            title="The badge means something"
-                            text="We check ID, address and phone before a pro can take a single booking."
-                        >
-                            <div className="flex items-center gap-3 rounded-2xl border border-line bg-white p-4">
-                                <span className="grid size-11 place-items-center rounded-full bg-forest font-bold text-lime">
-                                    AO
-                                </span>
-                                <div className="flex-1">
-                                    <div className="text-[15px] font-bold">
-                                        Amara Okafor
-                                    </div>
-                                    <div className="text-[13px] text-moss">
-                                        Makeup artist
-                                    </div>
-                                </div>
-                                <span className="flex items-center gap-1 rounded-full bg-mint px-2 py-1 text-xs font-bold text-forest">
-                                    <BadgeCheck className="size-3.5" /> Verified
-                                </span>
-                            </div>
-                        </TrustCard>
-
-                        {hasOnlinePayments ? (
-                            <EscrowTrustCard />
-                        ) : (
-                            <PricesTrustCard />
-                        )}
-
-                        <TrustCard
-                            title="Reviews you can trust"
-                            text="Only people who actually completed a booking can leave one."
-                        >
-                            <div className="flex flex-col gap-2.5 rounded-2xl border border-line bg-white p-4">
-                                <div className="flex items-center gap-1">
-                                    {[1, 2, 3, 4, 5].map((star) => (
-                                        <Star
-                                            key={star}
-                                            className="size-3.5 fill-forest text-forest"
-                                        />
-                                    ))}
-                                </div>
-                                <p className="text-sm leading-snug">
-                                    Silky, bouncy and no heat damage. Booked in
-                                    two minutes.
-                                </p>
-                                <span className="self-start rounded-full bg-mint px-2 py-1 text-xs font-bold text-leaf">
-                                    Booked &amp; completed
-                                </span>
-                            </div>
-                        </TrustCard>
+                {/* Closing band */}
+                <div className="relative overflow-hidden bg-ink pt-28 pb-32 sm:pt-36 sm:pb-40">
+                    <div
+                        className="pointer-events-none absolute inset-0 flex flex-col justify-center gap-1 opacity-[0.06] select-none"
+                        aria-hidden
+                    >
+                        {[0, 1, 2, 3, 4, 5, 6, 7].map((row) => (
+                            <span
+                                key={row}
+                                className={cn(
+                                    'font-display text-6xl whitespace-nowrap text-white uppercase',
+                                    row % 2 === 1 && '-translate-x-40',
+                                )}
+                            >
+                                Book it. Show up. Shine. Book it. Show up.
+                                Shine. Book it. Show up. Shine.
+                            </span>
+                        ))}
                     </div>
+                    <p className="relative mx-auto max-w-[1240px] px-4 text-center font-display text-5xl leading-[0.92] text-white uppercase sm:px-6 sm:text-8xl">
+                        Book it.
+                        <br />
+                        Show up.
+                        <br />
+                        <span className="text-lime">Shine.</span>
+                    </p>
                 </div>
-            </StackSheet>
-
-            {/* For business */}
-            <StackSheet className="bg-lime pt-20 pb-24 sm:pt-24 sm:pb-28">
-                <BusinessSquiggles />
-                <div className="relative mx-auto grid max-w-[1240px] items-center gap-12 px-4 sm:px-6 lg:grid-cols-[1.2fr_1fr]">
-                    <div className="relative flex flex-col gap-5">
-                        <span className="self-start rounded-full bg-forest px-3.5 py-1.5 text-[13px] font-bold text-lime">
-                            For business
-                        </span>
-                        <h2 className="font-display text-5xl leading-[0.92] text-forest uppercase sm:text-7xl">
-                            Fill your
-                            <br />
-                            calendar.
-                        </h2>
-                        <p className="max-w-110 text-[17px] leading-relaxed text-forest/80">
-                            {hasOnlinePayments
-                                ? 'Get paid upfront. '
-                                : 'Skip the DMs. '}
-                            Online booking,{' '}
-                            {hasOnlinePayments ? 'upfront payments, ' : ''}team
-                            schedules and reviews, all from one dashboard.
-                        </p>
-                        <Link
-                            href={becomeProvider()}
-                            className="flex h-14 items-center gap-2.5 self-start rounded-full bg-forest px-7 font-bold text-white transition hover:bg-forest-deep"
-                        >
-                            List your business <ArrowRight className="size-4" />
-                        </Link>
-                    </div>
-                    <BusinessSnippet />
-                </div>
-            </StackSheet>
-
-            {/* Pricing */}
-            {plans.length > 0 && (
-                <PricingSection plans={plans} trialDays={trialDays} />
-            )}
-
-            {/* Closing band */}
-            <StackSheet className="bg-ink pt-28 pb-32 sm:pt-36 sm:pb-40">
-                <div
-                    className="pointer-events-none absolute inset-0 flex flex-col justify-center gap-1 opacity-[0.06] select-none"
-                    aria-hidden
-                >
-                    {[0, 1, 2, 3, 4, 5, 6, 7].map((row) => (
-                        <span
-                            key={row}
-                            className={cn(
-                                'font-display text-6xl whitespace-nowrap text-white uppercase',
-                                row % 2 === 1 && '-translate-x-40',
-                            )}
-                        >
-                            Book it. Show up. Shine. Book it. Show up. Shine.
-                            Book it. Show up. Shine.
-                        </span>
-                    ))}
-                </div>
-                <p className="relative mx-auto max-w-[1240px] px-4 text-center font-display text-5xl leading-[0.92] text-white uppercase sm:px-6 sm:text-8xl">
-                    Book it.
-                    <br />
-                    Show up.
-                    <br />
-                    <span className="text-lime">Shine.</span>
-                </p>
             </StackSheet>
 
             <KiroChat />
@@ -736,7 +737,7 @@ function PricingSection({
     const featuredIndex = plans.length > 1 ? plans.length - 1 : -1;
 
     return (
-        <StackSheet
+        <section
             id="pricing"
             className="scroll-mt-4 bg-paper pt-20 pb-24 sm:pt-24 sm:pb-28"
         >
@@ -851,7 +852,7 @@ function PricingSection({
                     Proxideck never takes a cut of your bookings.
                 </p>
             </div>
-        </StackSheet>
+        </section>
     );
 }
 

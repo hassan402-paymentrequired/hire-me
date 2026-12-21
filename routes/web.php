@@ -10,6 +10,10 @@ Route::middleware('guest')->prefix('/auth/google')->group(function () {
     Route::get('/callback', [\App\Http\Controllers\GoogleAuthController::class, 'callback'])->name('auth.google.callback');
 });
 
+Route::get('/sitemap.xml', [\App\Http\Controllers\SeoController::class, 'sitemap'])->name('seo.sitemap');
+Route::get('/robots.txt', [\App\Http\Controllers\SeoController::class, 'robots'])->name('seo.robots');
+Route::get('/llms.txt', [\App\Http\Controllers\SeoController::class, 'llms'])->name('seo.llms');
+
 Route::post('/kiro/chat', \App\Http\Controllers\KiroChatController::class)
     ->middleware('throttle:20,1')
     ->name('kiro.chat');

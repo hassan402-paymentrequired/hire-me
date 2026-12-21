@@ -18,6 +18,7 @@ use App\Services\BookingQuoteService;
 use App\Services\BookingWaitlistService;
 use App\Services\ProviderProfileService;
 use App\Support\ProviderSettings;
+use App\Support\Seo;
 use App\Support\ServiceDeliveryMode;
 use App\Support\Subscriptions\SubscriptionFeature;
 use Carbon\Carbon;
@@ -300,6 +301,14 @@ class MarketplaceController extends Controller
 
         $coverImage = null;
 
+        $seo = Seo::forBusiness(
+            $businessProfile,
+            $provider->services,
+            round((float) $reviews->avg('rating'), 1),
+            $reviews->count(),
+            ($coverImage ? \App\Services\FileUploadService::url($coverImage, 'public') : null) ?? $logoUrl,
+        );
+
         return Inertia::render('marketplace/provider', [
             'provider' => [
                 'id' => $provider->id,
@@ -378,7 +387,8 @@ class MarketplaceController extends Controller
             'nearbyProviders' => $nearbyProviders,
             'galleryPreview' => $galleryPreview,
             'galleryTotal' => $galleryTotal,
-        ]);
+            'seoTitle' => $seo['shortTitle'],
+        ])->withViewData($seo);
     }
 
     public function booking($slug, BookingWaitlistService $waitlist)

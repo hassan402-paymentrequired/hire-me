@@ -4,12 +4,12 @@
     "description": "Proxideck is a digital storefront and trust platform that helps local service providers get seen by the world. We bridge the gap between skilled professionals and customers by offering verified business profiles, seamless online appointment booking, and a secure way to build a global reputation.",
     "icons": [
         {
-            "src": "/android-chrome-192x192.png",
+            "src": "/logo/android-chrome-192x192.png",
             "sizes": "192x192",
             "type": "image/png"
         },
         {
-            "src": "/android-chrome-512x512.png",
+            "src": "/logo/android-chrome-512x512.png",
             "sizes": "512x512",
             "type": "image/png"
         }

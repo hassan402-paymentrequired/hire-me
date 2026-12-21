@@ -7,8 +7,8 @@
 <meta name="facebook-domain-verification" content="lfivs2z1oo1u305074zhga1qm76arj" />
 
         {{-- SEO Meta Tags --}}
-        <meta name="description" content="{{ $metaDescription ?? 'Simple, powerful booking management for service professionals. Manage appointments, reduce no-shows, and grow your business with our all-in-one scheduling platform.' }}">
-        <meta name="keywords" content="{{ $metaKeywords ?? 'booking software, appointment scheduling, salon booking, barbershop appointments, Nigeria booking system, online scheduling, service booking, Verified Professionals, Trusted Services, Business Directory, Sales Tracker, Nearby Services, Service Marketplace' }}">
+        <meta name="description" content="{{ $metaDescription ?? \App\Support\Seo::DEFAULT_DESCRIPTION }}">
+        <meta name="keywords" content="{{ $metaKeywords ?? 'book hair salon Lagos, barber near me, nail salon near me, makeup artist Lagos, home cleaning Lagos, book artisans Nigeria, plumber near me, electrician near me, salon booking app Nigeria, verified service providers' }}">
         <meta name="author" content="{{ config('app.name') }}">
         <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
         <link rel="canonical" href="{{ url()->current() }}">
@@ -17,9 +17,9 @@
         {{-- Open Graph / Facebook --}}
         <meta property="og:type" content="website">
         <meta property="og:url" content="{{ url()->current() }}">
-        <meta property="og:title" content="{{ $ogTitle ?? config('app.name') . ' - Smart Booking Management for Service Professionals' }}">
-        <meta property="og:description" content="{{ $ogDescription ?? 'Manage appointments effortlessly. Accept bookings 24/7, reduce no-shows, and grow your business.' }}">
-        <meta property="og:image" content="{{ $ogImage ?? asset('images/og-image.jpg') }}">
+        <meta property="og:title" content="{{ $ogTitle ?? \App\Support\Seo::DEFAULT_TITLE }}">
+        <meta property="og:description" content="{{ $ogDescription ?? \App\Support\Seo::DEFAULT_DESCRIPTION }}">
+        <meta property="og:image" content="{{ $ogImage ?? asset('brand/social/proxideck-og-1200x630.png') }}">
         <meta property="og:image:width" content="1200">
         <meta property="og:image:height" content="630">
         <meta property="og:site_name" content="{{ config('app.name') }}">
@@ -28,9 +28,9 @@
         {{-- Twitter Card --}}
         <meta name="twitter:card" content="summary_large_image">
         <meta name="twitter:url" content="{{ url()->current() }}">
-        <meta name="twitter:title" content="{{ $twitterTitle ?? config('app.name') . ' - Smart Booking Management' }}">
-        <meta name="twitter:description" content="{{ $twitterDescription ?? 'The easiest way to manage appointments and grow your service business.' }}">
-        <meta name="twitter:image" content="{{ $twitterImage ?? asset('images/twitter-card.jpg') }}">
+        <meta name="twitter:title" content="{{ $twitterTitle ?? \App\Support\Seo::DEFAULT_TITLE }}">
+        <meta name="twitter:description" content="{{ $twitterDescription ?? \App\Support\Seo::DEFAULT_DESCRIPTION }}">
+        <meta name="twitter:image" content="{{ $twitterImage ?? asset('brand/social/proxideck-og-1200x630.png') }}">
         <meta name="twitter:site" content="{{ '@' . ltrim((string) config('app.twitter_handle'), '@') }}">
         <meta name="twitter:creator" content="{{ '@' . ltrim((string) config('app.twitter_handle'), '@') }}">
 
@@ -69,15 +69,22 @@
             }
         </style>
 
-        <title inertia>{{ $pageTitle ?? config('app.name') . ' - Smart Booking Management for Service Professionals' }}</title>
+        <title inertia>{{ $pageTitle ?? \App\Support\Seo::DEFAULT_TITLE }}</title>
+
+        {{-- Structured data for search engines and AI assistants --}}
+        @foreach ([...\App\Support\Seo::siteSchema(), ...(isset($pageSchema) ? [$pageSchema] : [])] as $schema)
+            <script type="application/ld+json">{!! json_encode($schema, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
+        @endforeach
 
         {{-- Favicons (multiple sizes for all devices) --}}
-        <link rel="icon" href="/logo/favicon.ico" sizes="48x48">
-        <link rel="icon" href="/logo/favicon.svg" type="image/svg+xml">
-        <link rel="apple-touch-icon" sizes="180x180" href="/logo/apple-touch-icon.png">
+        <link rel="icon" href="/favicon.ico" sizes="48x48">
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+        <link rel="icon" type="image/png" sizes="96x96" href="/logo/favicon-96x96.png">
+        <link rel="icon" type="image/png" sizes="48x48" href="/logo/favicon-48x48.png">
         <link rel="icon" type="image/png" sizes="32x32" href="/logo/favicon-32x32.png">
         <link rel="icon" type="image/png" sizes="16x16" href="/logo/favicon-16x16.png">
-        <link rel="manifest" href="/logo/site.webmanifest">
+        <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+        <link rel="manifest" href="/site.webmanifest">
         <link rel="mask-icon" href="/safari-pinned-tab.svg" color="#0E3B2E">
 
         {{-- Preconnect for performance --}}
