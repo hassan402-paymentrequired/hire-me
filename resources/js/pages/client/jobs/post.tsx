@@ -10,17 +10,18 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import AppLayout from '@/layouts/guest-layout';
-import { Head, useForm } from '@inertiajs/react';
-import { Loader2 } from 'lucide-react';
-import React, { useState } from 'react';
-import { LoadScript, Autocomplete } from '@react-google-maps/api';
+import { attachPlaceAutocomplete } from '@/lib/place-autocomplete';
 import jobs from '@/routes/jobs';
+import { Head, useForm } from '@inertiajs/react';
+import { useJsApiLoader } from '@react-google-maps/api';
+import { Loader2 } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
 
-const libraries: ("places")[] = ["places"];
+const libraries: 'places'[] = ['places'];
 
 export default function PostJob({ categories }: { categories: any[] }) {
     const [step, setStep] = useState(1);
-    const [autocomplete, setAutocomplete] = useState<google.maps.places.Autocomplete | null>(null);
+    const addressInputRef = useRef<HTMLInputElement | null>(null);
     const { data, setData, post, processing, errors } = useForm({
         category: '',
         title: '',
@@ -34,31 +35,32 @@ export default function PostJob({ categories }: { categories: any[] }) {
 
     const googleMapsApiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
 
-    const onLoad = (autocompleteInstance: google.maps.places.Autocomplete) => {
-        setAutocomplete(autocompleteInstance);
-    };
+    const { isLoaded } = useJsApiLoader({
+        googleMapsApiKey,
+        libraries,
+    });
 
-    const onPlaceChanged = () => {
-        if (autocomplete !== null) {
-            const place = autocomplete.getPlace();
-            if (place.geometry?.location) {
-                setData({
-                    ...data,
-                    address: place.formatted_address || data.address,
-                    latitude: place.geometry.location.lat(),
-                    longitude: place.geometry.location.lng(),
-                });
-            } else {
-                // If Google Places doesn't provide coordinates, just use the address
-                setData({
-                    ...data,
-                    address: place.formatted_address || data.address,
-                    latitude: null,
-                    longitude: null,
-                });
-            }
+    useEffect(() => {
+        if (
+            !googleMapsApiKey ||
+            !isLoaded ||
+            step !== 4 ||
+            !addressInputRef.current
+        ) {
+            return;
         }
-    };
+
+        return attachPlaceAutocomplete(addressInputRef.current, (place) => {
+            const location = place.geometry?.location;
+
+            setData((previous) => ({
+                ...previous,
+                address: place.formatted_address || previous.address,
+                latitude: location ? location.lat() : null,
+                longitude: location ? location.lng() : null,
+            }));
+        });
+    }, [googleMapsApiKey, isLoaded, step, setData]);
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -71,7 +73,7 @@ export default function PostJob({ categories }: { categories: any[] }) {
     return (
         <AppLayout>
             <Head title="Post a Job" />
-            <div className="mx-auto max-w-5xl px-4 py-12 w-full">
+            <div className="mx-auto w-full max-w-5xl px-4 py-12">
                 <Card>
                     <CardHeader>
                         <CardTitle>Post a Job</CardTitle>
@@ -235,22 +237,19 @@ export default function PostJob({ categories }: { categories: any[] }) {
                                     <div>
                                         <Label htmlFor="address">Address</Label>
                                         {googleMapsApiKey ? (
-                                            <LoadScript googleMapsApiKey={googleMapsApiKey} libraries={libraries}>
-                                                <Autocomplete onLoad={onLoad} onPlaceChanged={onPlaceChanged}>
-                                                    <Input
-                                                        id="address"
-                                                        value={data.address}
-                                                        onChange={(e) =>
-                                                            setData(
-                                                                'address',
-                                                                e.target.value,
-                                                            )
-                                                        }
-                                                        placeholder="Start typing your address..."
-                                                        autoComplete="off"
-                                                    />
-                                                </Autocomplete>
-                                            </LoadScript>
+                                            <Input
+                                                ref={addressInputRef}
+                                                id="address"
+                                                value={data.address}
+                                                onChange={(e) =>
+                                                    setData(
+                                                        'address',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                placeholder="Start typing your address..."
+                                                autoComplete="off"
+                                            />
                                         ) : (
                                             <Input
                                                 id="address"
@@ -265,8 +264,8 @@ export default function PostJob({ categories }: { categories: any[] }) {
                                             />
                                         )}
                                         <p className="mt-2 text-xs text-muted-foreground">
-                                            {data.latitude && data.longitude 
-                                                ? '✓ Location coordinates detected' 
+                                            {data.latitude && data.longitude
+                                                ? '✓ Location coordinates detected'
                                                 : 'You can enter an address manually if location detection is not available'}
                                         </p>
                                         {errors.address && (

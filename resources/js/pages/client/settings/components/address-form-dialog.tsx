@@ -5,6 +5,7 @@ import {
     DialogDescription,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { attachPlaceAutocomplete } from '@/lib/place-autocomplete';
 import { cn } from '@/lib/utils';
 import {
     SettingsField,
@@ -147,6 +148,10 @@ export function AddressFormDialog({
 
     const addressInput = useRef<HTMLInputElement | null>(null);
     const valuesRef = useRef(values);
+    const onChangeRef = useRef(onChange);
+    useEffect(() => {
+        onChangeRef.current = onChange;
+    }, [onChange]);
     const [isLocating, setIsLocating] = useState(false);
     const [locateError, setLocateError] = useState<string | null>(null);
     const isCustomLabel = !LABEL_PRESETS.includes(values.label);
@@ -171,46 +176,32 @@ export function AddressFormDialog({
                 return;
             }
 
-            const autocomplete = new window.google.maps.places.Autocomplete(
+            cleanup = attachPlaceAutocomplete(
                 addressInput.current,
-                {
-                    types: ['address'],
-                    componentRestrictions: { country: 'ng' },
-                    fields: [
-                        'address_components',
-                        'formatted_address',
-                        'geometry',
-                    ],
+                (place) => {
+                    if (!place.formatted_address) {
+                        return;
+                    }
+
+                    const parts = placeParts(place.address_components ?? []);
+                    onChangeRef.current({
+                        ...valuesRef.current,
+                        address: place.formatted_address,
+                        city: parts.city || valuesRef.current.city,
+                        state: parts.state || valuesRef.current.state,
+                        latitude: place.geometry?.location?.lat() ?? null,
+                        longitude: place.geometry?.location?.lng() ?? null,
+                    });
                 },
+                { countries: ['ng'] },
             );
-
-            autocomplete.addListener('place_changed', () => {
-                const place = autocomplete.getPlace();
-
-                if (!place.formatted_address) {
-                    return;
-                }
-
-                const parts = placeParts(place.address_components ?? []);
-                onChange({
-                    ...valuesRef.current,
-                    address: place.formatted_address,
-                    city: parts.city || valuesRef.current.city,
-                    state: parts.state || valuesRef.current.state,
-                    latitude: place.geometry?.location?.lat() ?? null,
-                    longitude: place.geometry?.location?.lng() ?? null,
-                });
-            });
-
-            cleanup = () =>
-                window.google.maps.event.clearInstanceListeners(autocomplete);
         }, 0);
 
         return () => {
             window.clearTimeout(timer);
             cleanup();
         };
-    }, [mapsReady, open, onChange]);
+    }, [mapsReady, open]);
 
     const useCurrentLocation = useCallback(() => {
         if (!navigator.geolocation) {

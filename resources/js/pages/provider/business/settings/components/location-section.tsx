@@ -10,6 +10,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { attachPlaceAutocomplete } from '@/lib/place-autocomplete';
 import { GoogleMap, LoadScript } from '@react-google-maps/api';
 import React from 'react';
 
@@ -26,8 +27,6 @@ export default function LocationSection({
     setData: (key: string, value: any) => void;
     errors: Record<string, string>;
 }) {
-    const autocompleteRef =
-        React.useRef<google.maps.places.Autocomplete | null>(null);
     const inputRef = React.useRef<HTMLInputElement | null>(null);
     const geocoderRef = React.useRef<google.maps.Geocoder | null>(null);
     const advancedMarkerRef = React.useRef<any>(null);
@@ -86,9 +85,9 @@ export default function LocationSection({
         [data.city, data.state, setData],
     );
 
-    const onPlaceChanged = React.useCallback(() => {
-        if (!autocompleteRef.current) return;
-        fillAddressFromPlace(autocompleteRef.current.getPlace());
+    const fillAddressFromPlaceRef = React.useRef(fillAddressFromPlace);
+    React.useEffect(() => {
+        fillAddressFromPlaceRef.current = fillAddressFromPlace;
     }, [fillAddressFromPlace]);
 
     React.useEffect(() => {
@@ -98,35 +97,14 @@ export default function LocationSection({
     }, [isScriptLoaded]);
 
     React.useEffect(() => {
-        if (
-            !isScriptLoaded ||
-            !inputRef.current ||
-            autocompleteRef.current ||
-            !window.google?.maps?.places
-        ) {
+        if (!isScriptLoaded || !inputRef.current) {
             return;
         }
 
-        const autocomplete = new window.google.maps.places.Autocomplete(
-            inputRef.current,
-            {
-                types: ['address'],
-                fields: ['address_components', 'formatted_address', 'geometry'],
-            },
-        );
-
-        autocomplete.addListener('place_changed', onPlaceChanged);
-        autocompleteRef.current = autocomplete;
-
-        return () => {
-            if (autocompleteRef.current) {
-                window.google?.maps?.event?.clearInstanceListeners?.(
-                    autocompleteRef.current,
-                );
-                autocompleteRef.current = null;
-            }
-        };
-    }, [isScriptLoaded, onPlaceChanged]);
+        return attachPlaceAutocomplete(inputRef.current, (place) => {
+            fillAddressFromPlaceRef.current(place);
+        });
+    }, [isScriptLoaded]);
 
     const openMapPicker = React.useCallback(() => {
         if (

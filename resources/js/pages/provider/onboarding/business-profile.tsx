@@ -12,6 +12,7 @@ import { SearchableSelect } from '@/components/ui/searchable-select';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import OnboardingLayout from '@/layouts/onboarding-layout';
+import { attachPlaceAutocomplete } from '@/lib/place-autocomplete';
 import { cn } from '@/lib/utils';
 import { useForm, usePage } from '@inertiajs/react';
 import { GoogleMap, useJsApiLoader } from '@react-google-maps/api';
@@ -105,9 +106,6 @@ export default function BusinessProfile({
         libraries,
     });
 
-    const autocompleteRef = useRef<google.maps.places.Autocomplete | null>(
-        null,
-    );
     const inputRef = useRef<HTMLInputElement | null>(null);
     const geocoderRef = useRef<google.maps.Geocoder | null>(null);
     const imageInputRef = useRef<HTMLInputElement | null>(null);
@@ -230,13 +228,17 @@ export default function BusinessProfile({
         [setData],
     );
 
-    const onPlaceChanged = useCallback(() => {
-        if (autocompleteRef.current) {
-            const place = autocompleteRef.current.getPlace();
+    const onPlaceChanged = useCallback(
+        (place: google.maps.places.PlaceResult) => {
             const resolved = fillAddressFromPlace(place);
             if (!resolved) setShowFallbackHint(true);
-        }
-    }, [fillAddressFromPlace]);
+        },
+        [fillAddressFromPlace],
+    );
+    const onPlaceChangedRef = useRef(onPlaceChanged);
+    useEffect(() => {
+        onPlaceChangedRef.current = onPlaceChanged;
+    }, [onPlaceChanged]);
 
     const handleAddressInput = (e: React.ChangeEvent<HTMLInputElement>) => {
         const target = e.target.value;
@@ -269,46 +271,20 @@ export default function BusinessProfile({
     useEffect(() => {
         if (!isLoaded || !window.google?.maps) return;
 
-        const setup = () => {
-            // Google's PlaceAutocompleteElement opens a full-screen, unstyled
-            // overlay on phones, so attach the classic Autocomplete to our input.
-            if (
-                inputRef.current &&
-                !autocompleteRef.current &&
-                window.google?.maps?.places?.Autocomplete
-            ) {
-                const autocomplete = new window.google.maps.places.Autocomplete(
-                    inputRef.current,
-                    {
-                        types: ['address'],
-                        fields: [
-                            'address_components',
-                            'formatted_address',
-                            'geometry',
-                        ],
-                    },
-                );
-                autocomplete.addListener('place_changed', onPlaceChanged);
-                autocompleteRef.current = autocomplete;
-            }
-        };
-
-        setup();
+        // Google's PlaceAutocompleteElement opens a full-screen, unstyled
+        // overlay on phones, so attach our own suggestions list to the input.
+        const detach = inputRef.current
+            ? attachPlaceAutocomplete(inputRef.current, (place) => {
+                  onPlaceChangedRef.current(place);
+              })
+            : undefined;
 
         return () => {
-            if (autocompleteRef.current) {
-                window.google?.maps?.event?.clearInstanceListeners?.(
-                    autocompleteRef.current,
-                );
-                autocompleteRef.current = null;
-            }
+            detach?.();
             if (fallbackTimerRef.current)
                 clearTimeout(fallbackTimerRef.current);
         };
-    }, [
-        isLoaded,
-        onPlaceChanged,
-    ]);
+    }, [isLoaded]);
 
     // ─── Map Picker ───────────────────────────────────────────────────────────────
 
@@ -762,7 +738,10 @@ export default function BusinessProfile({
                                                     key={i}
                                                     type="button"
                                                     onClick={() =>
-                                                        setData('cover_index', i)
+                                                        setData(
+                                                            'cover_index',
+                                                            i,
+                                                        )
                                                     }
                                                     className="group relative overflow-hidden rounded-xl border border-white/20 bg-black/30 shadow-sm backdrop-blur-sm transition-transform hover:-translate-y-0.5"
                                                     aria-label="Set as cover photo"
@@ -880,18 +859,22 @@ export default function BusinessProfile({
                                         </span>
                                     )}
 
-                                    {isMapEnabled && isManualMode && !googleResolved && (
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setAddressMode('autocomplete');
-                                                setShowFallbackHint(false);
-                                            }}
-                                            className="w-fit text-xs text-muted-foreground underline underline-offset-2 transition-colors hover:text-foreground"
-                                        >
-                                            Use autocomplete instead
-                                        </button>
-                                    )}
+                                    {isMapEnabled &&
+                                        isManualMode &&
+                                        !googleResolved && (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setAddressMode(
+                                                        'autocomplete',
+                                                    );
+                                                    setShowFallbackHint(false);
+                                                }}
+                                                className="w-fit text-xs text-muted-foreground underline underline-offset-2 transition-colors hover:text-foreground"
+                                            >
+                                                Use autocomplete instead
+                                            </button>
+                                        )}
                                 </div>
 
                                 {/* Address input */}
@@ -956,44 +939,50 @@ export default function BusinessProfile({
                             </div>
 
                             {/* ── Fallback hint ──────────────────────────────────────── */}
-                            {isMapEnabled && shouldShowFallbackActions && !isManualMode && (
-                                <Alert className="border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-800 dark:bg-amber-950/20">
-                                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                                    <AlertDescription className="ml-2 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-                                        <span className="font-heading text-xs leading-snug text-amber-700 dark:text-amber-300">
-                                            Can't find your address? Enter it
-                                            manually or{' '}
-                                            <span className="font-medium">
-                                                pin it on a map.
+                            {isMapEnabled &&
+                                shouldShowFallbackActions &&
+                                !isManualMode && (
+                                    <Alert className="border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-800 dark:bg-amber-950/20">
+                                        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                                        <AlertDescription className="ml-2 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                                            <span className="font-heading text-xs leading-snug text-amber-700 dark:text-amber-300">
+                                                Can't find your address? Enter
+                                                it manually or{' '}
+                                                <span className="font-medium">
+                                                    pin it on a map.
+                                                </span>
                                             </span>
-                                        </span>
-                                        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                className="h-8 w-full gap-1.5 border-amber-300 text-xs hover:bg-amber-100 sm:h-7 sm:w-auto dark:hover:bg-amber-900"
-                                                onClick={() => {
-                                                    setAddressMode('manual');
-                                                    setShowFallbackHint(false);
-                                                }}
-                                            >
-                                                <PencilLine className="h-3 w-3" />
-                                                Type manually
-                                            </Button>
-                                            <Button
-                                                type="button"
-                                                size="sm"
-                                                className="h-8 w-full gap-1.5 text-xs sm:h-7 sm:w-auto"
-                                                onClick={openMapPicker}
-                                            >
-                                                <Map className="h-3 w-3" />
-                                                Pick on map
-                                            </Button>
-                                        </div>
-                                    </AlertDescription>
-                                </Alert>
-                            )}
+                                            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="h-8 w-full gap-1.5 border-amber-300 text-xs hover:bg-amber-100 sm:h-7 sm:w-auto dark:hover:bg-amber-900"
+                                                    onClick={() => {
+                                                        setAddressMode(
+                                                            'manual',
+                                                        );
+                                                        setShowFallbackHint(
+                                                            false,
+                                                        );
+                                                    }}
+                                                >
+                                                    <PencilLine className="h-3 w-3" />
+                                                    Type manually
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    className="h-8 w-full gap-1.5 text-xs sm:h-7 sm:w-auto"
+                                                    onClick={openMapPicker}
+                                                >
+                                                    <Map className="h-3 w-3" />
+                                                    Pick on map
+                                                </Button>
+                                            </div>
+                                        </AlertDescription>
+                                    </Alert>
+                                )}
 
                             {/* ── City / State (manual or after resolve) ──────────────── */}
                             <div
