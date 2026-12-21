@@ -78,3 +78,15 @@ it('hides the provider earnings and payouts while they are off', function () {
     $this->actingAs($this->provider)->post(route('wallet.withdraw.create'), ['amount' => 5000])->assertNotFound();
     $this->actingAs($this->provider)->post(route('wallet.withdraw.recipient'), [])->assertNotFound();
 });
+
+it('hides the client wallet while online payments are off', function () {
+    \App\Models\Wallet::updateOrCreate(['user_id' => $this->client->id], ['balance' => 5000]);
+
+    $this->actingAs($this->client)->get(route('wallet.index'))->assertNotFound();
+    $this->actingAs($this->client)->post(route('wallet.client.withdraw'))->assertNotFound();
+    $this->actingAs($this->client)->get(route('wallet.payengine.setup'))->assertNotFound();
+
+    $this->actingAs($this->client)
+        ->get(route('marketplace.booking', ['slug' => $this->profile->slug, 'service_ids' => $this->service->id]))
+        ->assertInertia(fn (Assert $page) => $page->where('auth.user.wallet', null));
+});

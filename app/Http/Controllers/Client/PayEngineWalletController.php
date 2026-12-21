@@ -15,6 +15,7 @@ class PayEngineWalletController extends Controller
 {
     public function edit(): Response
     {
+        abort_unless(config('features.online_payments'), 404);
         abort_unless(config('services.payengine.provider') === 'payengine', 404);
 
         $wallet = Wallet::firstOrCreate(['user_id' => auth()->id()]);
@@ -32,6 +33,7 @@ class PayEngineWalletController extends Controller
         StorePayEngineWalletRequest $request,
         PayEngineService $payEngine,
     ): RedirectResponse {
+        abort_unless(config('features.online_payments'), 404);
         abort_unless(config('services.payengine.provider') === 'payengine', 404);
 
         if (! $payEngine->credentialsConfigured()) {

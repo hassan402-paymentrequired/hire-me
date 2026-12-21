@@ -47,7 +47,9 @@ class HandleInertiaRequests extends Middleware
             'quote' => ['message' => trim($message), 'author' => trim($author)],
             'auth' => [
                 'user' => $request->user() ? (function ($user) {
-                    $wallet = \App\Models\Wallet::where('user_id', $user->id)->first();
+                    $wallet = config('features.online_payments')
+                        ? \App\Models\Wallet::where('user_id', $user->id)->first()
+                        : null;
 
                     return [
                         ...$user->toArray(),
@@ -58,7 +60,7 @@ class HandleInertiaRequests extends Middleware
                             ? SubscriptionFeature::summaryForProvider($user)
                             : null,
                         'can_access_provider_workspace' => $user->canAccessProviderWorkspace(),
-                        'wallet' => $wallet && $wallet->balance > 0 ? [
+                        'wallet' => config('features.online_payments') && $wallet && $wallet->balance > 0 ? [
                             'balance' => $wallet->balance,
                             'escrow_balance' => $wallet->escrow_balance,
                             'available_balance' => $wallet->available_balance,
