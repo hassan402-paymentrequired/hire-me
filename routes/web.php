@@ -113,6 +113,7 @@ Route::middleware(['auth', 'verified', 'provider.setup'])->group(function () {
             Route::post('/services/{id}/toggle', [\App\Http\Controllers\Provider\Business\BusinessController::class, 'toggleServiceStatus'])->name('services.toggle');
 
             Route::get('/analytics', [\App\Http\Controllers\Provider\Business\BusinessController::class, 'analytics'])->name('analytics');
+            Route::get('/qr-poster', \App\Http\Controllers\Provider\Business\BookingPosterController::class)->name('qr-poster');
             Route::get('/billing', [\App\Http\Controllers\Provider\Billing\SubscriptionBillingController::class, 'index'])->name('billing');
             Route::post('/billing/subscribe', [\App\Http\Controllers\Provider\Billing\SubscriptionBillingController::class, 'subscribe'])->name('billing.subscribe');
             Route::get('/billing/callback', [\App\Http\Controllers\Provider\Billing\SubscriptionBillingController::class, 'callback'])->name('billing.callback');

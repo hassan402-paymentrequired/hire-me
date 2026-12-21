@@ -2,7 +2,7 @@ import KeenIcon from '@/components/keen-icon';
 import { EmptyStateInset } from '@/components/site/empty-state';
 import AppLayout from '@/layouts/app-layout';
 import { cn, copyTextToClipboard } from '@/lib/utils';
-import { dashboard } from '@/routes/business';
+import { dashboard, qrPoster } from '@/routes/business';
 import onboarding from '@/routes/onboarding';
 import schedule from '@/routes/schedule';
 import { type BreadcrumbItem, type SharedData } from '@/types';
@@ -807,6 +807,16 @@ export default function Index({
                                     Share on WhatsApp
                                 </a>
                             )}
+                            <Link
+                                href={qrPoster()}
+                                className="flex h-10 items-center justify-center gap-2 rounded-xl bg-forest text-[13px] font-bold text-white transition-colors hover:bg-forest/90 dark:bg-lime dark:text-forest"
+                            >
+                                <KeenIcon
+                                    name="scan-barcode"
+                                    className="text-base"
+                                />
+                                Print a QR poster for your shop
+                            </Link>
                         </section>
                     )}
                 </div>

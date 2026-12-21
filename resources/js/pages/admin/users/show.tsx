@@ -1,4 +1,5 @@
 import AdminLayout from '@/layouts/admin-layout';
+import adminUsers from '@/routes/admin/users';
 import { Head, router, useForm } from '@inertiajs/react';
 import {
     Card,
@@ -309,8 +310,13 @@ export default function UserShow({ user }: Props) {
 
                     {user.business_profile && (
                         <Card>
-                            <CardHeader>
+                            <CardHeader className="flex flex-row items-center justify-between gap-3">
                                 <CardTitle>Business Information</CardTitle>
+                                <Button variant="outline" size="sm" asChild>
+                                    <a href={adminUsers.qrPoster(user.id).url}>
+                                        Print QR poster
+                                    </a>
+                                </Button>
                             </CardHeader>
                             <CardContent className="space-y-4">
                                 <div>

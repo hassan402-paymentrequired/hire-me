@@ -104,6 +104,11 @@ export function LocationPermissionProvider({
             return false
         }
 
+        // Never on the printable QR poster, where it would cover (and print over) the poster
+        if (window.location.pathname.endsWith('/qr-poster')) {
+            return false
+        }
+
         // Show if manually triggered
         if (showDialog) {
             return true

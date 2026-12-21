@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
+use App\Support\BookingPoster;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
@@ -77,6 +78,18 @@ class UserManagementController extends Controller
         return Inertia::render('admin/users/show', [
             'user' => $user,
         ]);
+    }
+
+    /**
+     * Print a business's "scan to book" poster, to deliver to the shop.
+     */
+    public function qrPoster(string $id): \Inertia\Response
+    {
+        $profile = User::findOrFail($id)->businessProfile;
+
+        abort_unless($profile?->slug, 404);
+
+        return BookingPoster::render($profile, route('admin.users.show', $id), 'Back to user');
     }
 
     public function update(Request $request, $id)

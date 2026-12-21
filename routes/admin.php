@@ -1,14 +1,14 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Admin\Auth\LoginController;
 use App\Http\Controllers\Admin\DashboardController;
-use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\Admin\FinancialController;
 use App\Http\Controllers\Admin\ModerationController;
 use App\Http\Controllers\Admin\SubscriptionPlanController;
 use App\Http\Controllers\Admin\SupportRequestController;
+use App\Http\Controllers\Admin\UserManagementController;
 use App\Http\Controllers\Admin\VerificationController;
+use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
@@ -36,6 +36,7 @@ Route::middleware(['admin'])->group(function () {
     Route::prefix('users')->name('admin.users.')->group(function () {
         Route::get('/', [UserManagementController::class, 'index'])->name('index');
         Route::get('/{id}', [UserManagementController::class, 'show'])->name('show');
+        Route::get('/{id}/qr-poster', [UserManagementController::class, 'qrPoster'])->name('qr-poster');
         Route::put('/{id}', [UserManagementController::class, 'update'])->name('update');
         Route::put('/{id}/wallet', [UserManagementController::class, 'updateWallet'])->name('wallet.update');
         Route::post('/{id}/suspend', [UserManagementController::class, 'suspend'])->name('suspend');
