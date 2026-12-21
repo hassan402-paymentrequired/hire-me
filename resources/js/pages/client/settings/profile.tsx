@@ -2,10 +2,8 @@ import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileCo
 import { AppSelect } from '@/components/ui/app-select';
 import ClientSettingsLayout from '@/layouts/client-settings/layout';
 import { cn } from '@/lib/utils';
-import {
-    CalendarSyncRow,
-    type GoogleCalendarStatus,
-} from '@/pages/client/settings/components/calendar-sync-row';
+// CalendarSyncRow is hidden for now; re-add it to this import with the Google Calendar row below.
+import { type GoogleCalendarStatus } from '@/pages/client/settings/components/calendar-sync-row';
 import { DateField } from '@/pages/client/settings/components/date-field';
 import {
     SettingsField,
@@ -60,7 +58,7 @@ export default function Profile({
     mustVerifyEmail,
     status,
     genders,
-    googleCalendar,
+    // googleCalendar,
 }: {
     mustVerifyEmail: boolean;
     status?: string;
@@ -382,9 +380,11 @@ export default function Profile({
                     </div>
                 </form>
 
+                {/* Google Calendar connect: hidden for now. Uncomment, with the import and the googleCalendar prop above, to bring it back.
                 <div className="border-t border-line pt-8">
                     <CalendarSyncRow googleCalendar={googleCalendar} />
                 </div>
+                */}
             </ClientSettingsLayout>
         </>
     );

@@ -325,7 +325,8 @@ export default function BusinessHoursHolidays({
                                         })
                                     }
                                     triggerClassName={inputClass}
-                                    fromYear={today.getFullYear() - 1}
+                                    fromYear={today.getFullYear()}
+                                    minDate={today}
                                     allowFuture
                                 />
                             </div>

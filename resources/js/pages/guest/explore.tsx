@@ -5,12 +5,12 @@ import { SiteNav } from '@/components/site/site-nav';
 import { AppSelect } from '@/components/ui/app-select';
 import GuestLayout from '@/layouts/guest-layout';
 import { cn } from '@/lib/utils';
-import { findOnMap } from '@/routes';
+// import { findOnMap } from '@/routes';
 import explore from '@/routes/explore';
-import { type SharedData, type WelcomeProps } from '@/types';
-import { Head, InfiniteScroll, Link, router, usePage } from '@inertiajs/react';
+import { type WelcomeProps } from '@/types';
+import { Head, InfiniteScroll, router } from '@inertiajs/react';
 import { gooeyToast as toast } from 'goey-toast';
-import { LocateFixed, Map, Search, Star } from 'lucide-react';
+import { LocateFixed, Search, Star } from 'lucide-react'; // Map: re-add with the map view button
 import { type FormEvent, useState } from 'react';
 
 type Filters = WelcomeProps['filters'] & { location?: string };
@@ -82,7 +82,7 @@ export default function Explore({
         );
     };
 
-    const isMapEnabled = Boolean(usePage<SharedData>().props.map_enabled);
+    // const isMapEnabled = Boolean(usePage<SharedData>().props.map_enabled);
     const activeCategory = filters.category ?? '';
     const resultCount = providers?.data?.length ?? 0;
 
@@ -311,6 +311,7 @@ export default function Explore({
                 )}
             </div>
 
+            {/* Map view button: hidden for now. To bring it back, uncomment this block and the map imports above.
             {isMapEnabled && (
                 <Link
                     href={findOnMap()}
@@ -319,6 +320,7 @@ export default function Explore({
                     <Map className="size-4 text-lime" /> Map view
                 </Link>
             )}
+            */}
         </GuestLayout>
     );
 }

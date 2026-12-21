@@ -1,8 +1,12 @@
+import KeenIcon from '@/components/keen-icon';
 import { formatNaira } from '@/components/site/provider-card';
+import { AppSelect } from '@/components/ui/app-select';
+import { CustomAlertDialog } from '@/components/ui/custom-alert-dialog';
 import { cn } from '@/lib/utils';
+import { DateField } from '@/pages/client/settings/components/date-field';
 import promoCodes from '@/routes/business/promo-codes';
 import { router, useForm } from '@inertiajs/react';
-import { addDays, format } from 'date-fns';
+import { addDays, format, startOfToday } from 'date-fns';
 import { useState } from 'react';
 
 export interface ProviderPromoCode {
@@ -20,9 +24,15 @@ export interface ProviderPromoCode {
 const inputClass =
     'h-11 min-w-0 rounded-[10px] border border-[#0E3B2E]/15 bg-transparent px-3 text-sm font-semibold text-foreground outline-none focus:ring-[3px] focus:ring-[#C8F169]/60 dark:border-white/15';
 
+const discountTypeOptions = [
+    { value: 'percent', label: '%' },
+    { value: 'fixed', label: '₦' },
+];
+
 /** Create, pause and delete the codes clients can enter at checkout. */
 export function PromoCodesSection({ codes }: { codes: ProviderPromoCode[] }) {
-    const [earliestExpiry] = useState(() => format(addDays(new Date(), 1), 'yyyy-MM-dd'));
+    const [earliestExpiry] = useState(() => addDays(startOfToday(), 1));
+    const [codeToDelete, setCodeToDelete] = useState<ProviderPromoCode | null>(null);
     const form = useForm({
         code: '',
         discount_type: 'percent' as 'percent' | 'fixed',
@@ -76,15 +86,15 @@ export function PromoCodesSection({ codes }: { codes: ProviderPromoCode[] }) {
                                 placeholder={form.data.discount_type === 'percent' ? '10' : '2000'}
                                 className={cn(inputClass, 'w-full')}
                             />
-                            <select
-                                aria-label="Discount type"
+                            <AppSelect
+                                ariaLabel="Discount type"
                                 value={form.data.discount_type}
-                                onChange={(event) => form.setData('discount_type', event.target.value as 'percent' | 'fixed')}
-                                className={cn(inputClass, 'w-20')}
-                            >
-                                <option value="percent">%</option>
-                                <option value="fixed">₦</option>
-                            </select>
+                                onChange={(value) => form.setData('discount_type', value as 'percent' | 'fixed')}
+                                options={discountTypeOptions}
+                                size="sm"
+                                className="w-20 shrink-0"
+                                triggerClassName="min-h-11 rounded-[10px] font-semibold"
+                            />
                         </div>
                     </Field>
                     <Field label="Uses" error={form.errors.max_uses} className="flex-[0_1_110px]">
@@ -98,12 +108,16 @@ export function PromoCodesSection({ codes }: { codes: ProviderPromoCode[] }) {
                         />
                     </Field>
                     <Field label="Expires" error={form.errors.expires_at} className="flex-[0_1_160px]">
-                        <input
-                            type="date"
-                            min={earliestExpiry}
+                        <DateField
+                            id="promo_expires_at"
                             value={form.data.expires_at}
-                            onChange={(event) => form.setData('expires_at', event.target.value)}
-                            className={cn(inputClass, 'w-full')}
+                            onChange={(value) => form.setData('expires_at', value)}
+                            placeholder="Never"
+                            fromYear={new Date().getFullYear()}
+                            minDate={earliestExpiry}
+                            allowFuture
+                            invalid={Boolean(form.errors.expires_at)}
+                            triggerClassName={cn(inputClass, 'w-full')}
                         />
                     </Field>
                     <button
@@ -143,11 +157,7 @@ export function PromoCodesSection({ codes }: { codes: ProviderPromoCode[] }) {
                             )}
                             <button
                                 type="button"
-                                onClick={() => {
-                                    if (window.confirm(`Delete ${code.code}? Clients won’t be able to use it.`)) {
-                                        router.delete(promoCodes.destroy(code.id).url, { preserveScroll: true, preserveState: true });
-                                    }
-                                }}
+                                onClick={() => setCodeToDelete(code)}
                                 className="h-9 rounded-full px-3 text-[13px] font-semibold text-destructive hover:bg-destructive/10"
                             >
                                 Delete
@@ -156,6 +166,33 @@ export function PromoCodesSection({ codes }: { codes: ProviderPromoCode[] }) {
                     ))}
                 </ul>
             )}
+
+            <CustomAlertDialog
+                open={codeToDelete !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setCodeToDelete(null);
+                    }
+                }}
+                icon={
+                    <span className="flex size-14 items-center justify-center rounded-2xl bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300">
+                        <KeenIcon name="trash" className="text-3xl" />
+                    </span>
+                }
+                title={codeToDelete ? `Delete ${codeToDelete.code}?` : 'Delete code?'}
+                description="Clients won’t be able to use this code any more."
+                acceptLabel="Delete code"
+                acceptVariant="destructive"
+                rejectLabel="Keep it"
+                onAccept={() => {
+                    if (codeToDelete) {
+                        router.delete(promoCodes.destroy(codeToDelete.id).url, { preserveScroll: true, preserveState: true });
+                    }
+
+                    setCodeToDelete(null);
+                }}
+                onReject={() => setCodeToDelete(null)}
+            />
         </section>
     );
 }

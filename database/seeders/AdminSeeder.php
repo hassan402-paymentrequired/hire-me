@@ -19,7 +19,7 @@ class AdminSeeder extends Seeder
             ['email' => 'admin@proxideck.com'],
             [
                 'name' => 'Super Admin',
-                'email' => 'admin@hireme.com',
+                'email' => 'admin@proxideck.com',
                 'password' => Hash::make('1234567890'), // Change this in production!
                 'role' => 'super_admin',
                 'is_active' => true,
@@ -45,7 +45,7 @@ class AdminSeeder extends Seeder
             ['email' => 'moderator@proxideck.com'],
             [
                 'name' => 'Moderator',
-                'email' => 'moderator@hireme.com',
+                'email' => 'moderator@proxideck.com',
                 'password' => Hash::make('1234567890'), // Change this in production!
                 'role' => 'moderator',
                 'is_active' => true,
@@ -53,7 +53,7 @@ class AdminSeeder extends Seeder
             ]
         );
 
-         User::query()->whereDoesntHave('wallet')->chunk(100, function ($users) {
+        User::query()->whereDoesntHave('wallet')->chunk(100, function ($users) {
             foreach ($users as $user) {
                 $user->wallet()->create([
                     'balance' => 0,

@@ -16,11 +16,17 @@ export default function FloatingSaveButton({
                 'pointer-events-none fixed inset-x-0 bottom-5 z-50 flex justify-center px-4 transition-all duration-200 sm:bottom-8',
                 visible
                     ? 'translate-y-0 opacity-100'
-                    : 'translate-y-4 opacity-0',
+                    : 'invisible translate-y-4 opacity-0',
             )}
             aria-hidden={!visible}
         >
-            <div className="pointer-events-auto flex w-full max-w-xl flex-wrap items-center gap-3 rounded-2xl bg-[#0E3B2E] px-[18px] py-3 text-white shadow-[0_20px_50px_rgba(14,59,46,0.35)]">
+            {/* Only clickable while shown, so the hidden bar never catches clicks meant for fields under it. */}
+            <div
+                className={cn(
+                    visible ? 'pointer-events-auto' : 'pointer-events-none',
+                    'flex w-full max-w-xl flex-wrap items-center gap-3 rounded-2xl bg-[#0E3B2E] px-[18px] py-3 text-white shadow-[0_20px_50px_rgba(14,59,46,0.35)]',
+                )}
+            >
                 <span className="flex flex-1 items-center gap-2.5 text-sm font-semibold">
                     <span className="size-2 rounded-full bg-[#C8F169]" />
                     You have unsaved changes

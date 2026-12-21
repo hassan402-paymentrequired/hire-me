@@ -19,6 +19,7 @@ export function DateField({
     placeholder = 'DD / MM / YYYY',
     fromYear = 1920,
     maxDate,
+    minDate,
     allowFuture = false,
     triggerClassName = settingsInputClass,
     invalid,
@@ -29,6 +30,8 @@ export function DateField({
     placeholder?: string;
     fromYear?: number;
     maxDate?: Date;
+    /** Days before this can't be picked. */
+    minDate?: Date;
     /** When true, dates after today can be selected (e.g. holidays). */
     allowFuture?: boolean;
     triggerClassName?: string;
@@ -126,7 +129,10 @@ export function DateField({
                         onMonthChange={setMonth}
                         startMonth={new Date(fromYear, 0)}
                         endMonth={latest}
-                        disabled={allowFuture ? undefined : { after: maxDate ?? today }}
+                        disabled={[
+                            ...(allowFuture ? [] : [{ after: maxDate ?? today }]),
+                            ...(minDate ? [{ before: minDate }] : []),
+                        ]}
                         onSelect={(date) => {
                             onChange(date ? format(date, VALUE_FORMAT) : '');
                             setOpen(false);
