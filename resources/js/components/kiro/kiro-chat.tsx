@@ -48,6 +48,9 @@ interface KiroChatProps {
 const GREETING_DELAY_MS = 1500;
 /** How long the page must be still before the launcher opens into the pill again. */
 const SCROLL_IDLE_MS = 700;
+/** On phones the greeting shows once, then folds back into the circle so it never covers page buttons. */
+const PHONE_GREETING_MS = 5000;
+const isPhone = () => window.matchMedia('(max-width: 767px)').matches;
 /** Scroll movement smaller than this does not collapse the launcher. */
 const SCROLL_THRESHOLD_PX = 6;
 
@@ -187,10 +190,17 @@ export default function KiroChat({
         let idleTimer: number | undefined;
         const lastPositions = new WeakMap<object, number>();
 
-        const ready = window.setTimeout(
-            () => setShowGreeting(true),
-            GREETING_DELAY_MS,
-        );
+        let collapseTimer: number | undefined;
+        const ready = window.setTimeout(() => {
+            setShowGreeting(true);
+
+            if (isPhone()) {
+                collapseTimer = window.setTimeout(
+                    () => setShowGreeting(false),
+                    PHONE_GREETING_MS,
+                );
+            }
+        }, GREETING_DELAY_MS);
 
         const onScroll = (event: Event) => {
             const target =
@@ -208,7 +218,13 @@ export default function KiroChat({
 
             window.clearTimeout(ready);
             window.clearTimeout(idleTimer);
+            window.clearTimeout(collapseTimer);
             setShowGreeting(false);
+
+            if (isPhone()) {
+                return;
+            }
+
             idleTimer = window.setTimeout(
                 () => setShowGreeting(true),
                 SCROLL_IDLE_MS,
@@ -224,6 +240,7 @@ export default function KiroChat({
         return () => {
             window.clearTimeout(ready);
             window.clearTimeout(idleTimer);
+            window.clearTimeout(collapseTimer);
             document.removeEventListener('scroll', onScroll, { capture: true });
         };
     }, []);

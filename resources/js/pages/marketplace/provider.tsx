@@ -829,17 +829,17 @@ export default function ProviderProfile({
                 </div>
 
                 <div className="pt-5 md:hidden">
-                    <div className="-mt-16 mb-3 flex items-end gap-3.5">
+                    {/* Only the logo overlaps the cover photo; the name stays below it so it's always readable. */}
+                    <div className="relative z-10 -mt-12 mb-2">
                         <ProviderProfileAvatar
                             businessName={provider.businessName}
                             photoUrl={profilePhoto}
+                            className="size-16"
                         />
-                        <div className="min-w-0 flex-1 pb-0.5">
-                            <h1 className="text-[28px] leading-tight font-bold tracking-tight">
-                                {provider.businessName}
-                            </h1>
-                        </div>
                     </div>
+                    <h1 className="mb-2 text-[28px] leading-tight font-bold tracking-tight">
+                        {provider.businessName}
+                    </h1>
                     <div className="flex flex-wrap items-center gap-1.5 text-sm">
                         <strong>{ratingLabel}</strong>
                         <Star className="size-3.5 fill-ink text-ink" />

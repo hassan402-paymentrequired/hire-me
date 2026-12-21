@@ -1,8 +1,10 @@
 import { SiteNav } from '@/components/site/site-nav';
+import { AppSelect } from '@/components/ui/app-select';
 import GuestLayout from '@/layouts/guest-layout';
 import client from '@/routes/client';
 import contact from '@/routes/contact';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { type SharedData } from '@/types';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { ChevronRight, Mail, MessageCircle, Phone, Plus, type LucideIcon } from 'lucide-react';
 import { type FormEvent, type ReactNode } from 'react';
 
@@ -20,11 +22,19 @@ const categories = [
     { value: 'general', label: 'Something else' },
 ];
 
-const faqs = [
-    { question: 'When is my payment released to the pro?', answer: 'If you paid online, when you confirm the appointment is done, or 24 hours after it ends. Until then we hold it.' },
-    { question: 'What if the pro doesn’t show up?', answer: 'Report it from the booking in My bookings within 24 hours. If you paid online, we hold the money while we check, then send it back to the way you paid.' },
+/** Quick answers. Payment ones only show while online payments are switched on. */
+const faqsFor = (hasOnlinePayments: boolean) => [
+    ...(hasOnlinePayments
+        ? [{ question: 'When is my payment released to the pro?', answer: 'If you paid online, when you confirm the appointment is done, or 24 hours after it ends. Until then we hold it.' }]
+        : [{ question: 'How do I pay?', answer: 'You pay the pro directly at your visit. Proxideck never asks you to pay in advance.' }]),
+    {
+        question: 'What if the pro doesn’t show up?',
+        answer: hasOnlinePayments
+            ? 'Report it from the booking in My bookings within 24 hours. If you paid online, we hold the money while we check, then send it back to the way you paid.'
+            : 'Report it from the booking in My bookings within 24 hours and our team will look into it.',
+    },
     { question: 'Can I reschedule a booking?', answer: 'Yes. Open the booking in My bookings and choose Reschedule, as long as it is within the pro’s cut-off time.' },
-    { question: 'How do I withdraw an old wallet balance?', answer: 'Go to Wallet, add your bank account and tap Withdraw.' },
+    ...(hasOnlinePayments ? [{ question: 'How do I withdraw an old wallet balance?', answer: 'Go to Wallet, add your bank account and tap Withdraw.' }] : []),
     { question: 'How do I list my business?', answer: 'Tap List your business, add your services and hours, then verify your ID.' },
 ];
 
@@ -51,6 +61,9 @@ function ContactOption({ href, icon: Icon, title, detail, highlight = false }: {
 }
 
 export default function Contact({ title, support, prefill }: Props) {
+    const hasOnlinePayments = usePage<SharedData>().props.features?.online_payments ?? true;
+    const faqs = faqsFor(hasOnlinePayments);
+    const categoryOptions = hasOnlinePayments ? categories : categories.filter((category) => category.value !== 'payment');
     const form = useForm({
         name: prefill?.name ?? '',
         email: prefill?.email ?? '',
@@ -75,7 +88,7 @@ export default function Contact({ title, support, prefill }: Props) {
                 <div className="relative mx-auto flex max-w-[1240px] flex-col gap-4 px-4 pt-16 pb-40 sm:px-6">
                     <h1 className="text-5xl leading-none font-bold tracking-tight text-white sm:text-[64px]">We’re here to help.</h1>
                     <p className="max-w-140 text-[19px] leading-relaxed text-[#C9E2D3]">
-                        Questions about a booking, a refund or listing your business? Pick the quickest way to reach us.
+                        Questions about a booking{hasOnlinePayments ? ', a refund' : ''} or listing your business? Pick the quickest way to reach us.
                     </p>
                 </div>
             </section>
@@ -111,16 +124,15 @@ export default function Contact({ title, support, prefill }: Props) {
                     </div>
                     <div className="grid gap-4 sm:grid-cols-2">
                         <Field label="What’s it about?" error={form.errors.category}>
-                            <select value={form.data.category} onChange={(event) => form.setData('category', event.target.value)} className={`${inputClass} bg-white`}>
-                                {categories.map((category) => (
-                                    <option key={category.value} value={category.value}>
-                                        {category.label}
-                                    </option>
-                                ))}
-                            </select>
+                            <AppSelect
+                                value={form.data.category}
+                                onChange={(value) => form.setData('category', value)}
+                                options={categoryOptions}
+                                triggerClassName="min-h-12.5 rounded-2xl border-[#DDE3DE] bg-white px-4 text-[15px] font-normal"
+                            />
                         </Field>
                         <Field label="Subject" error={form.errors.subject}>
-                            <input value={form.data.subject} onChange={(event) => form.setData('subject', event.target.value)} placeholder="e.g. Refund for booking on 14 Nov" className={inputClass} required />
+                            <input value={form.data.subject} onChange={(event) => form.setData('subject', event.target.value)} placeholder={hasOnlinePayments ? 'e.g. Refund for booking on 14 Nov' : 'e.g. Pro didn’t show up on 14 Nov'} className={inputClass} required />
                         </Field>
                     </div>
                     <Field label="Message" error={form.errors.message}>
