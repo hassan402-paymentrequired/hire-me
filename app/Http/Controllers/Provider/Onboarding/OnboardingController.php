@@ -469,7 +469,11 @@ class OnboardingController extends Controller
 
         $validated = $request->validate([
             'document_type' => 'required|in:voters_card,utility_bill,bank_statement,drivers_license,national_id,passport,cac_registration,tax_certificate,business_license',
-            'document' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120', // 5MB
+            'document' => 'required|file|mimes:jpg,jpeg,png,pdf|max:10240',
+        ], [
+            'document.max' => 'This file is over 10MB. Take a new photo or upload a smaller PDF.',
+            'document.uploaded' => 'This file is too large to upload. Try a photo or a PDF under 10MB.',
+            'document.mimes' => 'Upload a JPG, PNG or PDF.',
         ]);
 
         // Store document securely using FileUploadService

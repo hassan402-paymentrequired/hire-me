@@ -31,7 +31,11 @@ class VerificationController extends Controller
 
         $validated = $request->validate([
             'document_type' => 'required|in:passport,national_id,drivers_license,cac_registration',
-            'document' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120',
+            'document' => 'required|file|mimes:jpg,jpeg,png,pdf|max:10240',
+        ], [
+            'document.max' => 'This file is over 10MB. Take a new photo or upload a smaller PDF.',
+            'document.uploaded' => 'This file is too large to upload. Try a photo or a PDF under 10MB.',
+            'document.mimes' => 'Upload a JPG, PNG or PDF.',
         ]);
 
         // Store document securely
@@ -39,7 +43,6 @@ class VerificationController extends Controller
         try {
             DB::beginTransaction();
 
-            
             $path = FileUploadService::upload($request->file('document'), 'verifications', 'private');
 
             \App\Models\ProviderVerification::create([
@@ -49,7 +52,7 @@ class VerificationController extends Controller
                 'status' => 'pending',
             ]);
 
-            $user->notify(new \App\Notifications\BusinessVerificationSubmittedNotification());
+            $user->notify(new \App\Notifications\BusinessVerificationSubmittedNotification);
 
             DB::commit();
 
@@ -58,7 +61,8 @@ class VerificationController extends Controller
         } catch (Exception $th) {
             DB::rollBack();
             Log::error($th);
-            return back()->with('error', 'An error occurred while submitting your verification. Please try again later.');  
+
+            return back()->with('error', 'An error occurred while submitting your verification. Please try again later.');
         }
 
     }

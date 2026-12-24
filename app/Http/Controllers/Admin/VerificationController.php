@@ -155,9 +155,10 @@ class VerificationController extends Controller
             $verification->user->update(['is_verified' => true]);
 
             ProviderLogService::log($verification->user_id, 'Verification Approved', 'Your business verification was approved');
-
-            $verification->user->notify(new VerificationApprovedNotification($verification));
         });
+
+        // Sent after the commit so the queued email, in-app and web push notice never races the save.
+        $verification->user->notify(new VerificationApprovedNotification($verification));
 
         return back()->with('success-toast', 'Provider verified successfully!');
     }
@@ -178,9 +179,9 @@ class VerificationController extends Controller
             ]);
 
             ProviderLogService::log($verification->user_id, 'Verification Rejected', 'Your business verification was rejected because '.$validated['rejection_reason']);
-
-            $verification->user->notify(new VerificationRejectedNotification($verification));
         });
+
+        $verification->user->notify(new VerificationRejectedNotification($verification));
 
         return back()->with('success-toast', 'Verification rejected.');
     }

@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 import { home } from '@/routes';
 import business from '@/routes/business';
 import verification from '@/routes/verification';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import {
     ArrowRight,
     BadgeCheck,
@@ -66,6 +66,8 @@ const documentTypeOptions: DocumentTypeOption[] = [
     },
 ];
 
+const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
+
 const captureTips = [
     'All four corners in the shot',
     'No glare or shadows on the text',
@@ -113,10 +115,11 @@ export default function Verification({
     const [preview, setPreview] = useState<string | null>(null);
     const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-    const { data, setData, post, processing, errors } = useForm({
-        document_type: '',
-        document: null as File | null,
-    });
+    const { data, setData, post, processing, errors, setError, clearErrors } =
+        useForm({
+            document_type: '',
+            document: null as File | null,
+        });
 
     const isPending =
         !is_verified && existingVerification?.status === 'pending';
@@ -135,6 +138,17 @@ export default function Verification({
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) {
+            return;
+        }
+
+        clearErrors('document');
+
+        if (file.size > MAX_DOCUMENT_BYTES) {
+            setError(
+                'document',
+                'This file is over 10MB. Take a new photo or upload a smaller PDF.',
+            );
+            e.target.value = '';
             return;
         }
 
@@ -162,7 +176,22 @@ export default function Verification({
 
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
-        post(verification.submit().url, { forceFormData: true });
+        // A server that refuses the upload size answers 413 with a plain page;
+        // show it on the field instead of Inertia's error modal.
+        const stopListening = router.on('invalid', (event) => {
+            if (event.detail.response.status === 413) {
+                event.preventDefault();
+                setError(
+                    'document',
+                    'This file is too large to upload. Try a photo or a PDF under 10MB.',
+                );
+            }
+        });
+
+        post(verification.submit().url, {
+            forceFormData: true,
+            onFinish: () => stopListening(),
+        });
     };
 
     const heading = is_verified
@@ -445,7 +474,7 @@ export default function Verification({
                             </button>
                             <p className="flex items-center justify-center gap-2 text-center text-[13px] text-sage">
                                 <Lock className="size-3.5 shrink-0" />
-                                JPG, PNG or PDF up to 5MB. Only used to verify
+                                JPG, PNG or PDF up to 10MB. Only used to verify
                                 you. We never ask for your BVN.
                             </p>
                         </div>
