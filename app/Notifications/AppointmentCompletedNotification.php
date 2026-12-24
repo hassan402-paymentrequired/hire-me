@@ -54,7 +54,7 @@ class AppointmentCompletedNotification extends Notification implements ShouldQue
 
     public function toArray(object $notifiable): array
     {
-        $providerName = $this->appointment->provider->businessProfile->name ?? 'your provider';
+        $providerName = $this->appointment->provider->businessProfile->business_name ?? 'your provider';
         $serviceNames = $this->appointment->services->pluck('name')->join(', ');
 
         return [

@@ -1,3 +1,4 @@
+import { PushNotificationPrompt } from '@/components/push-notification-prompt';
 import { EmptyState } from '@/components/site/empty-state';
 import {
     DropdownMenu,
@@ -224,6 +225,8 @@ export function NotificationBell() {
                         ))}
                     </div>
                 </div>
+
+                <PushNotificationPrompt />
 
                 {loading && notifications.length === 0 ? (
                     <div className="flex justify-center py-12">

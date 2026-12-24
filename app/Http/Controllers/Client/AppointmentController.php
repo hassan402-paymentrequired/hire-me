@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Client;
 use App\Http\Controllers\Controller;
 use App\Jobs\DeleteGoogleCalendarEventJob;
 use App\Jobs\SyncAppointmentToGoogleCalendarJob;
-use App\Mail\AppointmentCancelledMail;
 use App\Models\Appointment;
 use App\Models\BookingMessage;
 use App\Models\BookingPayment;
@@ -15,6 +14,7 @@ use App\Models\Service;
 use App\Models\TeamMember;
 use App\Models\User;
 use App\Models\WorkHour;
+use App\Notifications\AppointmentCancelledNotification;
 use App\Notifications\AppointmentCompletedNotification;
 use App\Notifications\AppointmentUpdatedNotification;
 use App\Notifications\NewAppoinmentBookedNotification;
@@ -31,7 +31,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
@@ -876,6 +875,8 @@ class AppointmentController extends Controller
                     DeleteGoogleCalendarEventJob::dispatch($child->id);
                 }
 
+                $appointment->provider->notify(new AppointmentCancelledNotification($appointment, 'client'));
+
                 return back()->with('success-toast', 'Recurring appointment series cancelled successfully. All future appointments have been cancelled.');
             }
 
@@ -883,8 +884,7 @@ class AppointmentController extends Controller
 
             DeleteGoogleCalendarEventJob::dispatch($appointment->id);
 
-            // Send email to provider
-            Mail::to($appointment->provider->email)->queue(new AppointmentCancelledMail($appointment, 'client'));
+            $appointment->provider->notify(new AppointmentCancelledNotification($appointment, 'client'));
 
             $message = $isLateCancellation && $appointment->escrow_status === 'forfeited'
                 ? 'Appointment cancelled. Because you cancelled less than '.self::APPOINTMENT_CHANGE_CUTOFF_HOURS.' hours before the appointment, a '.self::LATE_CANCELLATION_PENALTY_PERCENT.'% late cancellation fee was applied. The rest is being refunded to the way you paid.'

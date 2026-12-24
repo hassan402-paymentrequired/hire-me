@@ -57,6 +57,7 @@ class AppointmentCancelledNotification extends Notification implements ShouldQue
             ->whereHas('services', fn ($q) => $q->whereIn('category_id', $categoryIds))
             ->where('id', '!=', $this->appointment->provider_id)
             ->where('is_verified', true)
+            ->whereHas('businessProfile', fn ($q) => $q->where('is_demo', false))
             ->inRandomOrder()
             ->limit(5)
             ->get()
@@ -86,12 +87,15 @@ class AppointmentCancelledNotification extends Notification implements ShouldQue
             ->pluck('name')
             ->join(', ');
 
+        $isForClient = $notifiable->id === $this->appointment->client_id;
+        $businessName = $this->appointment->provider->businessProfile?->business_name ?? $this->appointment->provider->name;
+        $canceller = $this->cancelledBy === 'client' ? $this->appointment->client?->name : $businessName;
+        $when = $this->appointment->start_time->format('D j M, g:i a');
+
         return [
-            'title' => 'Appointment Cancelled — '.config('app.name'),
-            'message' => 'Your booking with '.$this->appointment->client->name
-                          .' for '.$serviceNames
-                          .' has been cancelled by the '.$this->cancelledBy.'.',
-            'action_url' => '/my-bookings/'.$this->appointment->id,
+            'title' => 'Booking cancelled',
+            'message' => "{$canceller} cancelled the {$serviceNames} booking for {$when}.",
+            'action_url' => ($isForClient ? '/my-bookings/' : '/provider/appointments/').$this->appointment->id,
             'type' => 'appointment_cancelled',
         ];
     }

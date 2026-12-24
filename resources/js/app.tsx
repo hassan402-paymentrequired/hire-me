@@ -3,6 +3,7 @@ import '../css/app.css';
 import { PushNotificationSetup } from '@/components/push-notification-setup';
 import { LoadingProvider } from '@/contexts/loading-context';
 import { LocationPermissionProvider } from '@/contexts/location-permission-context';
+import type { PushAuthState } from '@/hooks/use-push-notifications';
 import { createInertiaApp } from '@inertiajs/react';
 import { GooeyToaster } from 'goey-toast';
 import 'goey-toast/styles.css';
@@ -25,10 +26,7 @@ createInertiaApp({
         const root = createRoot(el);
         const auth = (
             props.initialPage.props as {
-                auth?: {
-                    user?: unknown;
-                    vapid_public_key?: string;
-                };
+                auth?: PushAuthState;
             }
         ).auth;
 

@@ -57,8 +57,8 @@ class NewAppoinmentBookedNotification extends Notification implements ShouldQueu
             ->join(', ');
 
         return [
-            'title' => 'New Booking Request Received '.config('app.name'),
-            'message' => 'You have a new booking request from '.$this->appointment->client->name.' for '.$serviceNames.'.',
+            'title' => 'New booking request',
+            'message' => $this->appointment->client->name.' wants to book '.$serviceNames.' on '.$this->appointment->start_time->format('D j M, g:i a').'.',
             'action_url' => '/schedule/appointments',
             'type' => 'new_appointment',
         ];

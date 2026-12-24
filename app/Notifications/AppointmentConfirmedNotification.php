@@ -53,9 +53,12 @@ class AppointmentConfirmedNotification extends Notification implements ShouldQue
      */
     public function toArray(object $notifiable): array
     {
+        $businessName = $this->appointment->provider->businessProfile?->business_name ?? $this->appointment->provider->name;
+        $serviceNames = $this->appointment->services->pluck('name')->join(', ') ?: $this->appointment->service->name;
+
         return [
-            'title' => 'Your Appointment has being approved '.config('app.name'),
-            'message' => 'You have a new booking request from '.$this->appointment->client->name.' for '.$this->appointment->service->name.'.',
+            'title' => 'Your booking is confirmed',
+            'message' => "{$businessName} accepted your {$serviceNames} booking for {$this->appointment->start_time->format('D j M, g:i a')}.",
             'action_url' => '/my-bookings/'.$this->appointment->id,
             'type' => 'appointment_confirmed',
         ];
