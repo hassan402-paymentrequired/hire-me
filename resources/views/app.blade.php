@@ -10,7 +10,7 @@
         <meta name="description" content="{{ $metaDescription ?? \App\Support\Seo::DEFAULT_DESCRIPTION }}">
         <meta name="keywords" content="{{ $metaKeywords ?? 'book hair salon Lagos, barber near me, nail salon near me, makeup artist Lagos, home cleaning Lagos, book artisans Nigeria, plumber near me, electrician near me, salon booking app Nigeria, verified service providers' }}">
         <meta name="author" content="{{ config('app.name') }}">
-        <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+        <meta name="robots" content="{{ $robots ?? 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1' }}">
         <link rel="canonical" href="{{ url()->current() }}">
 
     

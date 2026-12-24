@@ -45,6 +45,7 @@ class BusinessProfile extends Model
         'has_setup_business_policy' => 'boolean',
         'trial_ends_at' => 'datetime',
         'trial_reminder_sent_at' => 'datetime',
+        'is_demo' => 'boolean',
     ];
 
     protected static function booted(): void

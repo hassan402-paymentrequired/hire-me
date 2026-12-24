@@ -63,7 +63,7 @@ class Seo
      * Title, description, share image and LocalBusiness schema for a business profile page.
      *
      * @param  Collection<int, \App\Models\Service>  $services
-     * @return array{pageTitle: string, shortTitle: string, metaDescription: string, ogTitle: string, ogDescription: string, ogImage: string|null, twitterTitle: string, twitterDescription: string, twitterImage: string|null, pageSchema: array<string, mixed>}
+     * @return array{pageTitle: string, shortTitle: string, metaDescription: string, ogTitle: string, ogDescription: string, ogImage: string|null, twitterTitle: string, twitterDescription: string, twitterImage: string|null, pageSchema: array<string, mixed>, robots?: string}
      */
     public static function forBusiness(BusinessProfile $profile, Collection $services, float $rating, int $reviewsCount, ?string $imageUrl): array
     {
@@ -139,6 +139,7 @@ class Seo
             'twitterDescription' => $description,
             'twitterImage' => $imageUrl,
             'pageSchema' => $schema,
+            ...($profile->is_demo ? ['robots' => 'noindex, nofollow'] : []),
         ];
     }
 

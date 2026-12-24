@@ -75,6 +75,7 @@ class KiroAssistant
 
         $query = BusinessProfile::query()
             ->whereNotNull('slug')
+            ->where('is_demo', false)
             ->whereHas('user', fn (Builder $q) => $q->where('is_verified', true))
             ->whereHas('user.services', fn (Builder $q) => $q->where('status', 'active'));
 

@@ -292,6 +292,14 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Seeded and demo accounts have made-up addresses, so nothing is emailed to them.
+     */
+    public function routeNotificationForMail(): ?string
+    {
+        return str_ends_with((string) $this->email, '@proxideck.test') ? null : $this->email;
+    }
+
+    /**
      * Send the email verification OTP.
      *
      * This can be triggered by Laravel's Registered event listener; we apply a short cooldown

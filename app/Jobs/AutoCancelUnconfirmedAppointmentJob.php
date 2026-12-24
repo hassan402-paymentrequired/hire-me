@@ -143,7 +143,7 @@ class AutoCancelUnconfirmedAppointmentJob implements ShouldQueue
                 ->values();
         }
 
-        $providersQuery = \App\Models\User::whereHas('businessProfile')
+        $providersQuery = \App\Models\User::whereHas('businessProfile', fn ($q) => $q->where('is_demo', false))
             ->where('is_verified', true)
             ->where('id', '!=', $appointment->provider_id)
             ->with(['businessProfile', 'services' => fn ($q) => $q->where('status', 'active')]);

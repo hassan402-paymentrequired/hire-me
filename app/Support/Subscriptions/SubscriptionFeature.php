@@ -70,13 +70,16 @@ class SubscriptionFeature
     }
 
     /**
-     * Limit a provider query to businesses that are on a trial or a paid plan.
+     * Limit a provider query to real businesses that are on a trial or a paid plan.
+     * Demo shops only open from their own link, so they never show up here.
      *
      * @param  Builder<User>  $query
      * @return Builder<User>
      */
     public static function scopeToBookableProviders(Builder $query): Builder
     {
+        $query->whereDoesntHave('businessProfile', fn (Builder $profile) => $profile->where('is_demo', true));
+
         if (! self::enabled()) {
             return $query;
         }
